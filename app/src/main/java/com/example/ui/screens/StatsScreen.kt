@@ -41,6 +41,7 @@ import androidx.compose.ui.unit.dp
 import com.example.data.local.RecordEntity
 import com.example.ui.components.BayganSectionIcon
 import com.example.ui.components.BayganSurface
+import com.example.ui.theme.LocalAppSettings
 import com.example.ui.theme.LocalAppStrings
 import com.example.util.toPersianDigits
 
@@ -51,6 +52,7 @@ fun StatsScreen(
     onNavigateBack: () -> Unit
 ) {
     val strings = LocalAppStrings.current
+    val density = LocalAppSettings.current.uiDensity.scale
     fun num(n: Int): String = if (strings.isEnglish) n.toString() else toPersianDigits(n.toString())
 
     val categoryCounts = remember(records) {
@@ -91,8 +93,8 @@ fun StatsScreen(
                 modifier = Modifier
                     .fillMaxSize()
                     .widthIn(max = 860.dp),
-                contentPadding = PaddingValues(16.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
+                contentPadding = PaddingValues((16 * density).dp),
+                verticalArrangement = Arrangement.spacedBy((14 * density).dp)
             ) {
                 item {
                     BayganSurface(elevated = true) {

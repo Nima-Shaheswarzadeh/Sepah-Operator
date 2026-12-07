@@ -25,6 +25,7 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Map
+import androidx.compose.material.icons.filled.PictureAsPdf
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
@@ -54,8 +55,10 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.data.export.ExportFormat
 import com.example.ui.components.BayganSurface
 import com.example.ui.components.MiniPlateBadge
+import com.example.ui.theme.LocalAppSettings
 import com.example.ui.theme.LocalAppStrings
 import com.example.util.JalaliCalendar
 import com.example.util.toPersianDigits
@@ -73,6 +76,7 @@ fun RecordDetailScreen(
     onDeleted: () -> Unit
 ) {
     val strings = LocalAppStrings.current
+    val density = LocalAppSettings.current.uiDensity.scale
     val record by viewModel.repository.observeRecord(recordId)
         .collectAsStateWithLifecycle(initialValue = null)
     val context = LocalContext.current
@@ -171,14 +175,14 @@ fun RecordDetailScreen(
                 .fillMaxSize()
                 .padding(padding)
                 .verticalScroll(rememberScrollState())
-                .padding(16.dp),
+                .padding((16 * density).dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .widthIn(max = 760.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
+                verticalArrangement = Arrangement.spacedBy((14 * density).dp)
             ) {
                 BayganSurface(elevated = true) {
                     Column(
@@ -339,27 +343,54 @@ fun RecordDetailScreen(
                     }
                 }
 
-                // Share Spec Card button only (AI categorize removed)
-                Button(
-                    onClick = {
-                        scope.launch {
-                            val intent = viewModel.createShareSpecCardIntent(rec)
-                            context.startActivity(
-                                Intent.createChooser(
-                                    intent,
-                                    if (strings.isEnglish) "Share Spec Card" else "اشتراک‌گذاری کارت مشخصات"
-                                )
-                            )
-                        }
-                    },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(48.dp)
-                        .testTag("share_spec_card_button")
+                // Share Spec Card & Clean PDF Report buttons
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(if (strings.isEnglish) "Share Spec Card (PNG)" else "اشتراک‌گذاری کارت مشخصات (PNG)")
+                    Button(
+                        onClick = {
+                            scope.launch {
+                                val intent = viewModel.createShareSpecCardIntent(rec)
+                                context.startActivity(
+                                    Intent.createChooser(
+                                        intent,
+                                        if (strings.isEnglish) "Share Spec Card" else "اشتراک‌گذاری کارت مشخصات"
+                                    )
+                                )
+                            }
+                        },
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(48.dp)
+                            .testTag("share_spec_card_button")
+                    ) {
+                        Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(if (strings.isEnglish) "Card (PNG)" else "کارت (PNG)")
+                    }
+
+                    FilledTonalButton(
+                        onClick = {
+                            scope.launch {
+                                val intent = viewModel.createShareExportIntent(listOf(rec), ExportFormat.PDF)
+                                context.startActivity(
+                                    Intent.createChooser(
+                                        intent,
+                                        if (strings.isEnglish) "Share PDF" else "اشتراک‌گذاری PDF"
+                                    )
+                                )
+                            }
+                        },
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(48.dp)
+                            .testTag("share_record_pdf_button")
+                    ) {
+                        Icon(Icons.Default.PictureAsPdf, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(if (strings.isEnglish) "Report (PDF)" else "خروجی PDF")
+                    }
                 }
 
                 Spacer(modifier = Modifier.height(20.dp))

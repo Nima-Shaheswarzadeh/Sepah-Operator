@@ -50,6 +50,7 @@ import androidx.compose.ui.unit.dp
 import com.example.data.local.RecordEntity
 import com.example.ui.components.BayganSectionIcon
 import com.example.ui.components.BayganSurface
+import com.example.ui.theme.LocalAppSettings
 import com.example.ui.theme.LocalAppStrings
 import com.example.util.JalaliCalendar
 import com.example.util.toPersianDigits
@@ -64,6 +65,7 @@ fun MapScreen(
 ) {
     val context = LocalContext.current
     val strings = LocalAppStrings.current
+    val density = LocalAppSettings.current.uiDensity.scale
     val geoRecords = remember(records) { records.filter { it.hasLocation() } }
     var selectedGeoRecord by remember(geoRecords) { mutableStateOf(geoRecords.firstOrNull()) }
 
@@ -95,8 +97,8 @@ fun MapScreen(
                     .fillMaxWidth()
                     .widthIn(max = 860.dp)
                     .verticalScroll(rememberScrollState())
-                    .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
+                    .padding((16 * density).dp),
+                verticalArrangement = Arrangement.spacedBy((14 * density).dp)
             ) {
                 BayganSurface(elevated = true) {
                     Column(

@@ -91,4 +91,14 @@ class ExampleRobolectricTest {
         assertEquals("سارا", decoded.records.first().firstName)
         assertEquals("123", decoded.records.first().motoPlateTop)
     }
+
+    @Test
+    fun `pdf format and ui density presets are properly configured`() {
+        assertEquals("pdf", ExportFormat.PDF.extension)
+        assertEquals("application/pdf", ExportFormat.PDF.mimeType)
+        assertTrue(ExportFormat.entries.contains(ExportFormat.PDF))
+        assertEquals(0.72f, com.example.data.local.UiDensity.COMPACT.scale, 0.01f)
+        assertEquals(1.0f, com.example.data.local.UiDensity.NORMAL.scale, 0.01f)
+        assertEquals(1.32f, com.example.data.local.UiDensity.SPACIOUS.scale, 0.01f)
+    }
 }

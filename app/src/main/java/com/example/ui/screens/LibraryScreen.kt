@@ -107,6 +107,8 @@ fun LibraryScreen(
     var showExportDialog by remember { mutableStateOf(false) }
     var chosenExportFormat by remember { mutableStateOf(ExportFormat.XLSX) }
 
+    val density = settings.uiDensity.scale
+
     val saveXlsxLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument(ExportFormat.XLSX.mimeType)
     ) { uri ->
@@ -117,6 +119,12 @@ fun LibraryScreen(
         contract = ActivityResultContracts.CreateDocument(ExportFormat.CSV.mimeType)
     ) { uri ->
         if (uri != null) viewModel.exportToUri(uri, records, ExportFormat.CSV)
+    }
+
+    val savePdfLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument(ExportFormat.PDF.mimeType)
+    ) { uri ->
+        if (uri != null) viewModel.exportToUri(uri, records, ExportFormat.PDF)
     }
 
     if (showExportDialog) {
@@ -139,7 +147,8 @@ fun LibraryScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clickable { chosenExportFormat = fmt }
-                                .padding(vertical = 4.dp),
+                                .padding(vertical = 4.dp)
+                                .testTag("export_format_${fmt.name}"),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             RadioButton(
@@ -147,7 +156,10 @@ fun LibraryScreen(
                                 onClick = { chosenExportFormat = fmt }
                             )
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text(fmt.titleFa, style = MaterialTheme.typography.bodyMedium)
+                            Text(
+                                text = if (strings.isEnglish) fmt.titleEn else fmt.titleFa,
+                                style = MaterialTheme.typography.bodyMedium
+                            )
                         }
                     }
                 }
@@ -158,10 +170,10 @@ fun LibraryScreen(
                         onClick = {
                             showExportDialog = false
                             val filename = "baygan_export_${System.currentTimeMillis()}.${chosenExportFormat.extension}"
-                            if (chosenExportFormat == ExportFormat.XLSX) {
-                                saveXlsxLauncher.launch(filename)
-                            } else {
-                                saveCsvLauncher.launch(filename)
+                            when (chosenExportFormat) {
+                                ExportFormat.XLSX -> saveXlsxLauncher.launch(filename)
+                                ExportFormat.CSV -> saveCsvLauncher.launch(filename)
+                                ExportFormat.PDF -> savePdfLauncher.launch(filename)
                             }
                         }
                     ) {
@@ -199,8 +211,8 @@ fun LibraryScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .widthIn(max = 920.dp)
-                .padding(horizontal = 14.dp, vertical = 6.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+                .padding(horizontal = 14.dp, vertical = (6 * density).dp),
+            verticalArrangement = Arrangement.spacedBy((8 * density).dp)
         ) {
             // Compact slim search bar (44dp) with short placeholder text
             Row(
@@ -406,13 +418,13 @@ fun LibraryScreen(
                         LazyVerticalGrid(
                             columns = GridCells.Adaptive(minSize = 160.dp),
                             modifier = Modifier.weight(1f),
-                            verticalArrangement = Arrangement.spacedBy(10.dp),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            verticalArrangement = Arrangement.spacedBy((10 * density).dp),
+                            horizontalArrangement = Arrangement.spacedBy((10 * density).dp),
                             contentPadding = PaddingValues(bottom = 24.dp)
                         ) {
                             itemsIndexed(records, key = { _, it -> it.id }) { idx, rec ->
                                 BayganAnimatedItem(idx, settings.animationStyle, settings.animationSpeed) {
-                                    LibraryGridCard(rec = rec, onClick = { onOpenRecord(rec.id) })
+                                    LibraryGridCard(rec = rec, density = density, onClick = { onOpenRecord(rec.id) })
                                 }
                             }
                         }
@@ -421,6 +433,7 @@ fun LibraryScreen(
                     LibraryCardStyle.EXCEL_TABLE -> {
                         ExcelTableView(
                             records = records,
+                            density = density,
                             onOpenRecord = onOpenRecord,
                             modifier = Modifier.weight(1f)
                         )
@@ -429,15 +442,15 @@ fun LibraryScreen(
                     else -> {
                         LazyColumn(
                             modifier = Modifier.weight(1f),
-                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                            verticalArrangement = Arrangement.spacedBy((10 * density).dp),
                             contentPadding = PaddingValues(bottom = 24.dp)
                         ) {
                             itemsIndexed(records, key = { _, it -> it.id }) { idx, rec ->
                                 BayganAnimatedItem(idx, settings.animationStyle, settings.animationSpeed) {
                                     when (settings.libraryCardStyle) {
-                                        LibraryCardStyle.COMPACT -> LibraryCompactCard(rec, onClick = { onOpenRecord(rec.id) })
-                                        LibraryCardStyle.PLATE_BADGE -> LibraryPlateBadgeCard(rec, onClick = { onOpenRecord(rec.id) })
-                                        else -> LibraryFullCard(rec, onClick = { onOpenRecord(rec.id) })
+                                        LibraryCardStyle.COMPACT -> LibraryCompactCard(rec, density, onClick = { onOpenRecord(rec.id) })
+                                        LibraryCardStyle.PLATE_BADGE -> LibraryPlateBadgeCard(rec, density, onClick = { onOpenRecord(rec.id) })
+                                        else -> LibraryFullCard(rec, density, onClick = { onOpenRecord(rec.id) })
                                     }
                                 }
                             }
@@ -451,7 +464,7 @@ fun LibraryScreen(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun LibraryFullCard(rec: RecordEntity, onClick: () -> Unit) {
+private fun LibraryFullCard(rec: RecordEntity, density: Float, onClick: () -> Unit) {
     BayganSurface(
         onClick = onClick,
         elevated = true,
@@ -462,8 +475,8 @@ private fun LibraryFullCard(rec: RecordEntity, onClick: () -> Unit) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
+                .padding((14 * density).dp),
+            verticalArrangement = Arrangement.spacedBy((4 * density).dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -536,12 +549,12 @@ private fun LibraryFullCard(rec: RecordEntity, onClick: () -> Unit) {
 }
 
 @Composable
-private fun LibraryCompactCard(rec: RecordEntity, onClick: () -> Unit) {
+private fun LibraryCompactCard(rec: RecordEntity, density: Float, onClick: () -> Unit) {
     BayganSurface(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 10.dp),
+                .padding(horizontal = 14.dp, vertical = (10 * density).dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -571,13 +584,13 @@ private fun LibraryCompactCard(rec: RecordEntity, onClick: () -> Unit) {
 }
 
 @Composable
-private fun LibraryGridCard(rec: RecordEntity, onClick: () -> Unit) {
+private fun LibraryGridCard(rec: RecordEntity, density: Float, onClick: () -> Unit) {
     BayganSurface(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
+                .padding((12 * density).dp),
+            verticalArrangement = Arrangement.spacedBy((6 * density).dp)
         ) {
             Text(
                 text = rec.autoCategory,
@@ -603,13 +616,13 @@ private fun LibraryGridCard(rec: RecordEntity, onClick: () -> Unit) {
 }
 
 @Composable
-private fun LibraryPlateBadgeCard(rec: RecordEntity, onClick: () -> Unit) {
+private fun LibraryPlateBadgeCard(rec: RecordEntity, density: Float, onClick: () -> Unit) {
     BayganSurface(onClick = onClick, elevated = true, modifier = Modifier.fillMaxWidth()) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+                .padding((14 * density).dp),
+            verticalArrangement = Arrangement.spacedBy((8 * density).dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -644,6 +657,7 @@ private fun LibraryPlateBadgeCard(rec: RecordEntity, onClick: () -> Unit) {
 @Composable
 private fun ExcelTableView(
     records: List<RecordEntity>,
+    density: Float,
     onOpenRecord: (Long) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -653,7 +667,7 @@ private fun ExcelTableView(
             modifier = Modifier
                 .horizontalScroll(hScroll)
                 .background(MaterialTheme.colorScheme.primaryContainer, RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp))
-                .padding(horizontal = 12.dp, vertical = 10.dp),
+                .padding(horizontal = 12.dp, vertical = (9 * density).dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             TableCell("عنوان / نام", 140, bold = true)
@@ -676,7 +690,7 @@ private fun ExcelTableView(
                     Row(
                         modifier = Modifier
                             .horizontalScroll(hScroll)
-                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                            .padding(horizontal = 12.dp, vertical = (9 * density).dp),
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         TableCell(rec.displayTitle(), 140)

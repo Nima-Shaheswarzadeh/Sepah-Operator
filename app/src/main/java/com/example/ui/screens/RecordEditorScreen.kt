@@ -123,6 +123,7 @@ fun RecordEditorScreen(
     val scope = rememberCoroutineScope()
     val settings = LocalAppSettings.current
     val strings = LocalAppStrings.current
+    val density = settings.uiDensity.scale
 
     var loaded by remember { mutableStateOf(recordId == null) }
     var existingRecord by remember { mutableStateOf<RecordEntity?>(null) }
@@ -287,8 +288,8 @@ fun RecordEditorScreen(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                        .padding((16 * density).dp),
+                    verticalArrangement = Arrangement.spacedBy((12 * density).dp)
                 ) {
                     OutlinedTextField(
                         value = firstName,
@@ -612,8 +613,8 @@ fun RecordEditorScreen(
                         .fillMaxWidth()
                         .widthIn(max = 760.dp)
                         .verticalScroll(rememberScrollState())
-                        .padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                        .padding((16 * density).dp),
+                    verticalArrangement = Arrangement.spacedBy((12 * density).dp)
                 ) {
                     // Single top guidance banner (only place mentioning optionality)
                     BayganSurface {

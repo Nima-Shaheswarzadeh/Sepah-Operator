@@ -88,6 +88,7 @@ fun SyncHubScreen(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val density = settings.uiDensity.scale
     var pendingActionAfterPerm by remember { mutableStateOf<(() -> Unit)?>(null) }
 
     BackHandler {
@@ -205,8 +206,8 @@ fun SyncHubScreen(
                     .fillMaxWidth()
                     .widthIn(max = 820.dp)
                     .verticalScroll(rememberScrollState())
-                    .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
+                    .padding((16 * density).dp),
+                verticalArrangement = Arrangement.spacedBy((14 * density).dp)
             ) {
                 // Header explainer card
                 BayganSurface(elevated = true) {

@@ -13,16 +13,24 @@ import java.io.OutputStream
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 
-enum class ExportFormat(val extension: String, val mimeType: String, val titleFa: String) {
+enum class ExportFormat(val extension: String, val mimeType: String, val titleFa: String, val titleEn: String) {
     XLSX(
         extension = "xlsx",
         mimeType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-        titleFa = "اکسل واقعی (XLSX)"
+        titleFa = "اکسل واقعی (XLSX)",
+        titleEn = "Excel Workbook (XLSX)"
     ),
     CSV(
         extension = "csv",
         mimeType = "text/csv",
-        titleFa = "فایل CSV (سازگار با اکسل)"
+        titleFa = "فایل CSV (سازگار با اکسل)",
+        titleEn = "CSV File (Excel Compatible)"
+    ),
+    PDF(
+        extension = "pdf",
+        mimeType = "application/pdf",
+        titleFa = "سند تمیز و مرتب (PDF)",
+        titleEn = "Clean PDF Report"
     )
 }
 
@@ -66,16 +74,24 @@ class ExcelExporter(private val context: Context) {
         r.notes.orEmpty()
     )
 
-    fun exportToUri(uri: Uri, records: List<RecordEntity>, format: ExportFormat) {
+    fun exportToUri(uri: Uri, records: List<RecordEntity>, format: ExportFormat, isEnglish: Boolean = false) {
+        if (format == ExportFormat.PDF) {
+            PdfExporter(context).exportToUri(uri, records, isEnglish)
+            return
+        }
         context.contentResolver.openOutputStream(uri)?.use { out ->
             when (format) {
                 ExportFormat.XLSX -> writeXlsx(out, records)
                 ExportFormat.CSV -> writeCsv(out, records)
+                ExportFormat.PDF -> Unit
             }
         } ?: error("دسترسی به فایل مقصد برقرار نشد.")
     }
 
-    fun createShareIntent(records: List<RecordEntity>, format: ExportFormat): Intent {
+    fun createShareIntent(records: List<RecordEntity>, format: ExportFormat, isEnglish: Boolean = false): Intent {
+        if (format == ExportFormat.PDF) {
+            return PdfExporter(context).createShareIntent(records, isEnglish)
+        }
         val dir = File(context.cacheDir, "exports").apply { mkdirs() }
         val fileName = "baygan_records_${System.currentTimeMillis()}.${format.extension}"
         val file = File(dir, fileName)
@@ -83,6 +99,7 @@ class ExcelExporter(private val context: Context) {
             when (format) {
                 ExportFormat.XLSX -> writeXlsx(out, records)
                 ExportFormat.CSV -> writeCsv(out, records)
+                ExportFormat.PDF -> Unit
             }
         }
         val uri = FileProvider.getUriForFile(

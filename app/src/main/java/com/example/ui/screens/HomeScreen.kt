@@ -64,6 +64,7 @@ fun HomeScreen(
     modifier: Modifier = Modifier
 ) {
     val strings = LocalAppStrings.current
+    val density = settings.uiDensity.scale
     val totalCount = records.size
     val plateCount = records.count { it.hasCarPlate() || it.hasMotoPlate() }
     val locationCount = records.count { it.hasLocation() }
@@ -75,8 +76,8 @@ fun HomeScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .widthIn(max = 840.dp),
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = (14 * density).dp),
+            verticalArrangement = Arrangement.spacedBy((14 * density).dp)
         ) {
             // Hero summary card — ONLY + New Record CTA (no GPS button, no sync/AI tiles)
             item {
@@ -93,7 +94,7 @@ fun HomeScreen(
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(18.dp)
+                                .padding((18 * density).dp)
                         ) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -249,7 +250,7 @@ fun HomeScreen(
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(14.dp),
+                                    .padding((14 * density).dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 val (icon, badgeColor) = when {

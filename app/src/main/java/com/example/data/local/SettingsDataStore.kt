@@ -131,6 +131,12 @@ enum class LibraryCardStyle(val titleFa: String, val titleEn: String) {
     PLATE_BADGE("نمای پلاک‌محور", "Plate Badges")
 }
 
+enum class UiDensity(val titleFa: String, val titleEn: String, val scale: Float) {
+    COMPACT("فشرده", "Compact", 0.72f),
+    NORMAL("عادی", "Normal", 1.0f),
+    SPACIOUS("با فاصله", "Spacious", 1.32f)
+}
+
 enum class LockMode(val titleFa: String, val titleEn: String) {
     NONE("بدون رمز (ورود مستقیم)", "No Lock"),
     PIN("رمز عددی (PIN)", "Numeric PIN"),
@@ -148,6 +154,7 @@ data class AppSettings(
     val animationStyle: AnimationStyle = AnimationStyle.SPRING_BOUNCE,
     val animationSpeed: AnimationSpeed = AnimationSpeed.NORMAL,
     val language: AppLanguage = AppLanguage.PERSIAN_RTL,
+    val uiDensity: UiDensity = UiDensity.NORMAL,
     val useDynamicColor: Boolean = true,
     val blurIntensity: Float = 16f,
     val glassOpacity: Float = 0.78f,
@@ -172,6 +179,7 @@ class SettingsRepository(private val context: Context) {
         val ANIMATION_STYLE = stringPreferencesKey("animation_style")
         val ANIMATION_SPEED = stringPreferencesKey("animation_speed")
         val LANGUAGE = stringPreferencesKey("language")
+        val UI_DENSITY = stringPreferencesKey("ui_density")
         val USE_DYNAMIC_COLOR = booleanPreferencesKey("use_dynamic_color")
         val BLUR_INTENSITY = floatPreferencesKey("blur_intensity")
         val GLASS_OPACITY = floatPreferencesKey("glass_opacity")
@@ -205,6 +213,8 @@ class SettingsRepository(private val context: Context) {
                 ?: AnimationSpeed.NORMAL,
             language = prefs[Keys.LANGUAGE]?.let { runCatching { AppLanguage.valueOf(it) }.getOrNull() }
                 ?: AppLanguage.PERSIAN_RTL,
+            uiDensity = prefs[Keys.UI_DENSITY]?.let { runCatching { UiDensity.valueOf(it) }.getOrNull() }
+                ?: UiDensity.NORMAL,
             useDynamicColor = prefs[Keys.USE_DYNAMIC_COLOR] ?: true,
             blurIntensity = prefs[Keys.BLUR_INTENSITY] ?: 16f,
             glassOpacity = prefs[Keys.GLASS_OPACITY] ?: 0.78f,
@@ -265,6 +275,10 @@ class SettingsRepository(private val context: Context) {
         it[Keys.LANGUAGE] = lang.name
     }
 
+    suspend fun updateUiDensity(density: UiDensity) = context.settingsDataStore.edit {
+        it[Keys.UI_DENSITY] = density.name
+    }
+
     suspend fun updateDynamicColor(enabled: Boolean) = context.settingsDataStore.edit {
         it[Keys.USE_DYNAMIC_COLOR] = enabled
     }
@@ -301,6 +315,7 @@ class SettingsRepository(private val context: Context) {
         it[Keys.ACCENT_PRESET] = AccentPreset.GOOGLE_BLUE.name
         it[Keys.ICON_STYLE] = IconVisualStyle.IOS_COLORFUL.name
         it[Keys.FONT_OPTION] = AppFontOption.VAZIRMATN.name
+        it[Keys.UI_DENSITY] = UiDensity.NORMAL.name
         it[Keys.USE_DYNAMIC_COLOR] = true
         it[Keys.BLUR_INTENSITY] = 16f
         it[Keys.GLASS_OPACITY] = 0.78f

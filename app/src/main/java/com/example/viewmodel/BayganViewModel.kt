@@ -169,7 +169,7 @@ class BayganViewModel(application: Application) : AndroidViewModel(application) 
     fun exportToUri(uri: Uri, records: List<RecordEntity>, format: ExportFormat) {
         viewModelScope.launch(Dispatchers.IO) {
             try {
-                excelExporter.exportToUri(uri, records, format)
+                excelExporter.exportToUri(uri, records, format, isEnglish())
                 _statusMessage.value = if (isEnglish()) {
                     "${format.extension.uppercase()} file saved"
                 } else {
@@ -188,7 +188,7 @@ class BayganViewModel(application: Application) : AndroidViewModel(application) 
 
     suspend fun createShareExportIntent(records: List<RecordEntity>, format: ExportFormat): Intent =
         withContext(Dispatchers.IO) {
-            excelExporter.createShareIntent(records, format)
+            excelExporter.createShareIntent(records, format, isEnglish())
         }
 
     suspend fun createShareSpecCardIntent(record: RecordEntity): Intent =

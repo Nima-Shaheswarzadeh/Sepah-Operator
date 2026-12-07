@@ -1,8 +1,10 @@
 package com.example.ui.components
 
+import android.graphics.Bitmap
 import android.graphics.RenderEffect
 import android.graphics.Shader
 import android.os.Build
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -28,16 +30,24 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageShader
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.asComposeRenderEffect
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
@@ -55,6 +65,28 @@ import com.example.ui.theme.LocalIsDarkTheme
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
+import kotlin.random.Random
+
+/**
+ * Generates a compact 64x64 deterministic noise tile once in memory for silky-smooth Acrylic grain
+ * without any per-frame circle loops.
+ */
+@Composable
+private fun rememberAcrylicNoiseBrush(isDark: Boolean): ShaderBrush {
+    return remember(isDark) {
+        val size = 64
+        val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val rng = Random(42)
+        val pixels = IntArray(size * size)
+        val baseRgb = if (isDark) 0xFFFFFF else 0x0F172A
+        for (i in pixels.indices) {
+            val alpha = rng.nextInt(0, if (isDark) 16 else 11)
+            pixels[i] = (alpha shl 24) or baseRgb
+        }
+        bmp.setPixels(pixels, 0, size, 0, 0, size, size)
+        ShaderBrush(ImageShader(bmp.asImageBitmap(), TileMode.Repeated, TileMode.Repeated))
+    }
+}
 
 @Composable
 fun DynamicAppBackdrop(
@@ -75,7 +107,7 @@ fun DynamicAppBackdrop(
 
     val phase: Float = if (isAnimated) {
         val infiniteTransition = rememberInfiniteTransition(label = "backdrop_motion")
-        val duration = (12000 * speedMult).toInt().coerceAtLeast(3500)
+        val duration = (14000 * speedMult).toInt().coerceAtLeast(4500)
         val animated by infiniteTransition.animateFloat(
             initialValue = 0f,
             targetValue = (2 * PI).toFloat(),
@@ -92,10 +124,10 @@ fun DynamicAppBackdrop(
 
     val pulse: Float = if (settings.backgroundStyle == BackgroundStyle.ANIMATED_AURORA_PULSE) {
         val infiniteTransition = rememberInfiniteTransition(label = "pulse_motion")
-        val duration = (4200 * speedMult).toInt().coerceAtLeast(1500)
+        val duration = (4600 * speedMult).toInt().coerceAtLeast(1800)
         val animated by infiniteTransition.animateFloat(
-            initialValue = 0.75f,
-            targetValue = 1.25f,
+            initialValue = 0.80f,
+            targetValue = 1.22f,
             animationSpec = infiniteRepeatable(
                 animation = tween(durationMillis = duration, easing = FastOutSlowInEasing),
                 repeatMode = RepeatMode.Reverse
@@ -119,13 +151,14 @@ fun DynamicAppBackdrop(
 
             BackgroundStyle.AURORA_MESH -> {
                 Canvas(modifier = Modifier.fillMaxSize()) {
-                    drawRect(color = colors.background)
-                    val cx1 = size.width * (0.25f + 0.14f * cos(phase))
-                    val cy1 = size.height * (0.20f + 0.10f * sin(phase))
+                    val base = if (isDark) Color(0xFF070B12) else Color(0xFFF0F4FF)
+                    drawRect(color = base)
+                    val cx1 = size.width * (0.24f + 0.14f * cos(phase))
+                    val cy1 = size.height * (0.18f + 0.09f * sin(phase))
                     drawCircle(
                         brush = Brush.radialGradient(
                             colors = listOf(
-                                colors.primary.copy(alpha = if (isDark) 0.28f else 0.18f),
+                                colors.primary.copy(alpha = if (isDark) 0.42f else 0.28f),
                                 Color.Transparent
                             ),
                             center = Offset(cx1, cy1),
@@ -134,12 +167,12 @@ fun DynamicAppBackdrop(
                         radius = size.maxDimension * 0.62f,
                         center = Offset(cx1, cy1)
                     )
-                    val cx2 = size.width * (0.78f - 0.15f * sin(phase))
-                    val cy2 = size.height * (0.74f + 0.12f * cos(phase))
+                    val cx2 = size.width * (0.80f - 0.14f * sin(phase))
+                    val cy2 = size.height * (0.76f + 0.10f * cos(phase))
                     drawCircle(
                         brush = Brush.radialGradient(
                             colors = listOf(
-                                colors.secondary.copy(alpha = if (isDark) 0.25f else 0.16f),
+                                colors.secondary.copy(alpha = if (isDark) 0.36f else 0.25f),
                                 Color.Transparent
                             ),
                             center = Offset(cx2, cy2),
@@ -148,13 +181,25 @@ fun DynamicAppBackdrop(
                         radius = size.maxDimension * 0.58f,
                         center = Offset(cx2, cy2)
                     )
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            colors = listOf(
+                                colors.tertiary.copy(alpha = if (isDark) 0.26f else 0.18f),
+                                Color.Transparent
+                            ),
+                            center = Offset(size.width * 0.5f, size.height * 0.48f),
+                            radius = size.maxDimension * 0.50f
+                        ),
+                        radius = size.maxDimension * 0.50f,
+                        center = Offset(size.width * 0.5f, size.height * 0.48f)
+                    )
                 }
             }
 
             BackgroundStyle.OCEAN_GRADIENT -> {
-                val top = if (isDark) Color(0xFF0A192F) else Color(0xFFE0F2FE)
-                val mid = if (isDark) Color(0xFF112240) else Color(0xFFF0FDF4)
-                val bottom = if (isDark) Color(0xFF0F172A) else Color(0xFFEEF2FF)
+                val top = if (isDark) Color(0xFF061326) else Color(0xFFD8EEFF)
+                val mid = if (isDark) Color(0xFF0D253F) else Color(0xFFE6FAFF)
+                val bottom = if (isDark) Color(0xFF0A1428) else Color(0xFFE9EEFF)
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
@@ -163,9 +208,9 @@ fun DynamicAppBackdrop(
             }
 
             BackgroundStyle.WARM_SAND -> {
-                val top = if (isDark) Color(0xFF211A15) else Color(0xFFFFF8F1)
-                val mid = if (isDark) Color(0xFF1A181D) else Color(0xFFFDF2F8)
-                val bottom = if (isDark) Color(0xFF131217) else Color(0xFFF3F4F6)
+                val top = if (isDark) Color(0xFF1F1612) else Color(0xFFFFF3E8)
+                val mid = if (isDark) Color(0xFF19151C) else Color(0xFFFDF0F6)
+                val bottom = if (isDark) Color(0xFF111015) else Color(0xFFF3F4F8)
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
@@ -174,29 +219,34 @@ fun DynamicAppBackdrop(
             }
 
             BackgroundStyle.MIDNIGHT_NEON -> {
-                Canvas(modifier = Modifier.fillMaxSize()) {
-                    drawRect(color = if (isDark) Color(0xFF070B14) else Color(0xFFEEF3FF))
-                    drawCircle(
-                        brush = Brush.radialGradient(
-                            listOf(
-                                Color(0xFF38BDF8).copy(alpha = if (isDark) 0.22f else 0.15f),
-                                Color.Transparent
-                            ),
-                            center = Offset(size.width * 0.85f, size.height * 0.15f),
-                            radius = size.maxDimension * 0.55f
-                        )
-                    )
-                    drawCircle(
-                        brush = Brush.radialGradient(
-                            listOf(
-                                Color(0xFFA855F7).copy(alpha = if (isDark) 0.20f else 0.12f),
-                                Color.Transparent
-                            ),
-                            center = Offset(size.width * 0.15f, size.height * 0.82f),
-                            radius = size.maxDimension * 0.55f
-                        )
-                    )
-                }
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .drawWithCache {
+                            val bg = if (isDark) Color(0xFF050811) else Color(0xFFEAF0FF)
+                            val b1 = Brush.radialGradient(
+                                listOf(
+                                    Color(0xFF0EA5E9).copy(alpha = if (isDark) 0.34f else 0.24f),
+                                    Color.Transparent
+                                ),
+                                center = Offset(size.width * 0.85f, size.height * 0.16f),
+                                radius = size.maxDimension * 0.58f
+                            )
+                            val b2 = Brush.radialGradient(
+                                listOf(
+                                    Color(0xFFA855F7).copy(alpha = if (isDark) 0.30f else 0.20f),
+                                    Color.Transparent
+                                ),
+                                center = Offset(size.width * 0.16f, size.height * 0.82f),
+                                radius = size.maxDimension * 0.58f
+                            )
+                            onDrawBehind {
+                                drawRect(color = bg)
+                                drawRect(brush = b1)
+                                drawRect(brush = b2)
+                            }
+                        }
+                )
             }
 
             BackgroundStyle.HERO_ART -> {
@@ -218,57 +268,54 @@ fun DynamicAppBackdrop(
                             .fillMaxSize()
                             .then(blurMod)
                     )
-                    // Strong adaptive scrim so all foreground text stays sharp & legible
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
                             .background(
-                                colors.background.copy(alpha = if (isDark) 0.80f else 0.72f)
+                                colors.background.copy(alpha = if (isDark) 0.72f else 0.62f)
                             )
                     )
                 }
             }
 
             BackgroundStyle.ANIMATED_WAVES -> {
+                val wavePath = remember { Path() }
                 Canvas(modifier = Modifier.fillMaxSize()) {
-                    drawRect(color = colors.background)
+                    drawRect(color = if (isDark) Color(0xFF080D16) else Color(0xFFF3F7FF))
                     val waveColors = listOf(
-                        colors.primary.copy(alpha = if (isDark) 0.18f else 0.12f),
-                        colors.secondary.copy(alpha = if (isDark) 0.15f else 0.10f),
-                        colors.tertiary.copy(alpha = if (isDark) 0.12f else 0.08f)
+                        colors.primary.copy(alpha = if (isDark) 0.26f else 0.17f),
+                        colors.secondary.copy(alpha = if (isDark) 0.22f else 0.14f),
+                        colors.tertiary.copy(alpha = if (isDark) 0.18f else 0.11f)
                     )
                     waveColors.forEachIndexed { idx, waveColor ->
-                        val baseHeight = size.height * (0.58f + idx * 0.12f)
-                        val amp = 26f + idx * 14f
-                        val path = Path().apply {
-                            moveTo(0f, size.height)
-                            lineTo(0f, baseHeight)
-                            var x = 0f
-                            val step = 28f
-                            while (x <= size.width + step) {
-                                val angle = (x / size.width) * 2.2f * PI.toFloat() + phase + idx * 1.3f
-                                val y = baseHeight + sin(angle) * amp
-                                lineTo(x, y)
-                                x += step
-                            }
-                            lineTo(size.width, size.height)
-                            close()
+                        val baseHeight = size.height * (0.56f + idx * 0.12f)
+                        val amp = 24f + idx * 12f
+                        wavePath.reset()
+                        wavePath.moveTo(0f, size.height)
+                        wavePath.lineTo(0f, baseHeight)
+                        var x = 0f
+                        val step = 36f
+                        while (x <= size.width + step) {
+                            val angle = (x / size.width) * 2.1f * PI.toFloat() + phase + idx * 1.3f
+                            wavePath.lineTo(x, baseHeight + sin(angle) * amp)
+                            x += step
                         }
-                        drawPath(path = path, color = waveColor)
+                        wavePath.lineTo(size.width, size.height)
+                        wavePath.close()
+                        drawPath(path = wavePath, color = waveColor)
                     }
                 }
             }
 
             BackgroundStyle.ANIMATED_PARTICLES -> {
                 Canvas(modifier = Modifier.fillMaxSize()) {
-                    drawRect(color = colors.background)
-                    val orbCount = 9
-                    for (i in 0 until orbCount) {
-                        val speedFactor = 0.7f + (i % 3) * 0.4f
-                        val t = phase * speedFactor + i * 0.85f
-                        val cx = size.width * ((0.12f + (i * 0.19f) % 0.80f) + 0.08f * cos(t))
-                        val cy = size.height * ((0.14f + (i * 0.23f) % 0.76f) + 0.09f * sin(t * 0.9f))
-                        val radius = size.minDimension * (0.09f + (i % 4) * 0.045f)
+                    drawRect(color = if (isDark) Color(0xFF080B13) else Color(0xFFF2F6FF))
+                    for (i in 0 until 7) {
+                        val speedFactor = 0.7f + (i % 3) * 0.35f
+                        val t = phase * speedFactor + i * 0.9f
+                        val cx = size.width * ((0.14f + (i * 0.21f) % 0.76f) + 0.08f * cos(t))
+                        val cy = size.height * ((0.14f + (i * 0.24f) % 0.74f) + 0.08f * sin(t * 0.9f))
+                        val radius = size.minDimension * (0.11f + (i % 3) * 0.05f)
                         val orbColor = when (i % 3) {
                             0 -> colors.primary
                             1 -> colors.secondary
@@ -277,7 +324,7 @@ fun DynamicAppBackdrop(
                         drawCircle(
                             brush = Brush.radialGradient(
                                 colors = listOf(
-                                    orbColor.copy(alpha = if (isDark) 0.22f else 0.14f),
+                                    orbColor.copy(alpha = if (isDark) 0.28f else 0.19f),
                                     Color.Transparent
                                 ),
                                 center = Offset(cx, cy),
@@ -292,15 +339,15 @@ fun DynamicAppBackdrop(
 
             BackgroundStyle.ANIMATED_AURORA_PULSE -> {
                 Canvas(modifier = Modifier.fillMaxSize()) {
-                    drawRect(color = colors.background)
+                    drawRect(color = if (isDark) Color(0xFF070A12) else Color(0xFFF4F7FF))
                     val center1 = Offset(
-                        size.width * (0.5f + 0.18f * cos(phase)),
+                        size.width * (0.5f + 0.16f * cos(phase)),
                         size.height * (0.28f + 0.08f * sin(phase))
                     )
                     drawCircle(
                         brush = Brush.radialGradient(
                             colors = listOf(
-                                colors.primary.copy(alpha = if (isDark) 0.24f else 0.15f),
+                                colors.primary.copy(alpha = if (isDark) 0.30f else 0.20f),
                                 Color.Transparent
                             ),
                             center = center1,
@@ -309,22 +356,22 @@ fun DynamicAppBackdrop(
                         radius = size.maxDimension * 0.45f * pulse,
                         center = center1
                     )
-                    for (ring in 1..3) {
+                    for (ring in 1..2) {
                         drawCircle(
-                            color = colors.primary.copy(alpha = (if (isDark) 0.12f else 0.08f) / ring),
-                            radius = size.minDimension * (0.22f * ring * pulse),
+                            color = colors.primary.copy(alpha = (if (isDark) 0.16f else 0.10f) / ring),
+                            radius = size.minDimension * (0.24f * ring * pulse),
                             center = center1,
                             style = Stroke(width = 2.dp.toPx())
                         )
                     }
                     val center2 = Offset(
-                        size.width * (0.45f - 0.16f * sin(phase)),
+                        size.width * (0.45f - 0.15f * sin(phase)),
                         size.height * (0.76f - 0.06f * cos(phase))
                     )
                     drawCircle(
                         brush = Brush.radialGradient(
                             colors = listOf(
-                                colors.secondary.copy(alpha = if (isDark) 0.20f else 0.12f),
+                                colors.secondary.copy(alpha = if (isDark) 0.26f else 0.16f),
                                 Color.Transparent
                             ),
                             center = center2,
@@ -406,164 +453,215 @@ fun BayganSurface(
         return
     }
 
-    // Glassmorphic styles: force crisp legible base surfaces matching isDark
-    val baseSurface = if (isDark) Color(0xFF1B212E) else Color(0xFFFFFFFF)
-    val resolvedContentColor = if (isDark) Color(0xFFF1F5F9) else Color(0xFF0F172A)
+    val resolvedContentColor = if (isDark) Color(0xFFF8FAFC) else Color(0xFF0F172A)
+    val baseSurface = if (isDark) Color(0xFF141B29) else Color(0xFFFFFFFF)
+    val acrylicNoiseBrush = if (style == GlassStyle.ACRYLIC) rememberAcrylicNoiseBrush(isDark) else null
 
     val fillBrush: Brush
     val borderBrush: Brush
     val borderWidth: Dp
+    val shadowElev: Dp
 
     when (style) {
-        GlassStyle.BLUR -> {
-            fillBrush = Brush.verticalGradient(
-                listOf(
-                    baseSurface.copy(alpha = (alpha * 0.90f).coerceIn(0.45f, 0.92f)),
-                    baseSurface.copy(alpha = (alpha * 0.80f).coerceIn(0.40f, 0.88f))
-                )
-            )
-            borderBrush = Brush.linearGradient(
-                listOf(
-                    Color.White.copy(alpha = if (isDark) 0.22f else 0.72f),
-                    colors.outlineVariant.copy(alpha = 0.35f)
-                )
-            )
-            borderWidth = 1.dp
-        }
-
-        GlassStyle.ACRYLIC -> {
-            val tinted = lerp(baseSurface, colors.primaryContainer, 0.14f)
-            fillBrush = Brush.linearGradient(
-                listOf(
-                    tinted.copy(alpha = (alpha * 0.92f).coerceIn(0.55f, 0.95f)),
-                    baseSurface.copy(alpha = (alpha * 0.86f).coerceIn(0.50f, 0.92f))
-                )
-            )
-            borderBrush = Brush.linearGradient(
-                listOf(
-                    Color.White.copy(alpha = if (isDark) 0.25f else 0.80f),
-                    colors.primary.copy(alpha = 0.28f)
-                )
-            )
-            borderWidth = 1.1.dp
-        }
-
-        GlassStyle.MICA -> {
-            val ambient = lerp(baseSurface, colors.primary, if (isDark) 0.12f else 0.06f)
-            fillBrush = Brush.verticalGradient(
-                listOf(
-                    ambient.copy(alpha = (alpha + 0.16f).coerceAtMost(0.97f)),
-                    ambient.copy(alpha = (alpha + 0.12f).coerceAtMost(0.95f))
-                )
-            )
-            borderBrush = Brush.linearGradient(
-                listOf(
-                    colors.outlineVariant.copy(alpha = 0.45f),
-                    colors.outlineVariant.copy(alpha = 0.25f)
-                )
-            )
-            borderWidth = 0.8.dp
-        }
-
-        GlassStyle.MICA_ALT -> {
-            val deepAmbient = lerp(baseSurface, colors.tertiaryContainer, if (isDark) 0.22f else 0.16f)
-            fillBrush = Brush.linearGradient(
-                listOf(
-                    deepAmbient.copy(alpha = (alpha + 0.16f).coerceAtMost(0.97f)),
-                    lerp(deepAmbient, colors.secondaryContainer, 0.18f).copy(alpha = (alpha + 0.12f).coerceAtMost(0.95f))
-                )
-            )
-            borderBrush = Brush.linearGradient(
-                listOf(
-                    colors.primary.copy(alpha = 0.32f),
-                    colors.outlineVariant.copy(alpha = 0.25f)
-                )
-            )
-            borderWidth = 1.dp
-        }
-
         GlassStyle.LIQUID_GLASS -> {
-            val tint1 = if (isDark) Color(0xFF1F2A3E) else Color(0xFFFFFFFF)
-            val tint2 = lerp(baseSurface, colors.primaryContainer, 0.18f)
+            // Apple Liquid Glass inspired: crystalline translucency + specular caustic rim + lens depth
+            val glassTop = if (isDark) Color(0xFF23304A) else Color(0xFFFFFFFF)
+            val glassMid = lerp(baseSurface, colors.primaryContainer, if (isDark) 0.20f else 0.14f)
+            val glassBottom = if (isDark) Color(0xFF111827) else Color(0xFFF4F8FF)
             fillBrush = Brush.linearGradient(
                 colors = listOf(
-                    tint1.copy(alpha = (alpha * 0.84f).coerceIn(0.48f, 0.88f)),
-                    tint2.copy(alpha = (alpha * 0.72f).coerceIn(0.42f, 0.82f)),
-                    tint1.copy(alpha = (alpha * 0.80f).coerceIn(0.46f, 0.86f))
+                    glassTop.copy(alpha = (alpha * 0.78f).coerceIn(0.45f, 0.85f)),
+                    glassMid.copy(alpha = (alpha * 0.64f).coerceIn(0.38f, 0.78f)),
+                    glassBottom.copy(alpha = (alpha * 0.74f).coerceIn(0.42f, 0.82f))
                 )
             )
             borderBrush = Brush.linearGradient(
                 colors = listOf(
-                    Color.White.copy(alpha = if (isDark) 0.45f else 0.92f),
-                    colors.primary.copy(alpha = 0.40f),
-                    Color.White.copy(alpha = if (isDark) 0.22f else 0.65f)
+                    Color.White.copy(alpha = if (isDark) 0.62f else 0.95f),
+                    colors.primary.copy(alpha = if (isDark) 0.45f else 0.32f),
+                    colors.tertiary.copy(alpha = if (isDark) 0.30f else 0.22f),
+                    Color.White.copy(alpha = if (isDark) 0.35f else 0.78f)
                 )
             )
             borderWidth = 1.4.dp
+            shadowElev = if (elevated) 10.dp else 4.dp
         }
 
         GlassStyle.STEAMED_GLASS -> {
-            val frost = if (isDark) Color(0xFF232D3F) else Color(0xFFF6FAFF)
-            fillBrush = Brush.radialGradient(
+            // Frosted misty glass with soft warm/cool fog clouds and pearlescent diffuse border
+            val mistCore = if (isDark) Color(0xFF242E40) else Color(0xFFF7FAFF)
+            val mistEdge = lerp(mistCore, colors.surfaceVariant, if (isDark) 0.32f else 0.25f)
+            fillBrush = Brush.verticalGradient(
                 colors = listOf(
-                    frost.copy(alpha = (alpha + 0.18f).coerceIn(0.68f, 0.96f)),
-                    lerp(frost, colors.surfaceVariant, 0.22f).copy(alpha = (alpha + 0.12f).coerceIn(0.62f, 0.94f))
+                    mistCore.copy(alpha = (alpha + 0.12f).coerceIn(0.68f, 0.92f)),
+                    mistEdge.copy(alpha = (alpha + 0.08f).coerceIn(0.62f, 0.90f))
                 )
             )
             borderBrush = Brush.linearGradient(
                 listOf(
-                    Color.White.copy(alpha = if (isDark) 0.28f else 0.88f),
-                    Color.White.copy(alpha = if (isDark) 0.12f else 0.45f)
+                    Color.White.copy(alpha = if (isDark) 0.34f else 0.90f),
+                    Color.White.copy(alpha = if (isDark) 0.14f else 0.50f)
                 )
             )
-            borderWidth = 1.2.dp
+            borderWidth = 1.1.dp
+            shadowElev = if (elevated) 6.dp else 2.dp
+        }
+
+        GlassStyle.BLUR -> {
+            // Clean ultra-smooth frosted blur with crisp top specular light catch
+            val topTint = if (isDark) Color(0xFF1F283B) else Color(0xFFFFFFFF)
+            val botTint = if (isDark) Color(0xFF151C2B) else Color(0xFFF5F8FF)
+            fillBrush = Brush.verticalGradient(
+                listOf(
+                    topTint.copy(alpha = (alpha * 0.80f).coerceIn(0.45f, 0.88f)),
+                    botTint.copy(alpha = (alpha * 0.68f).coerceIn(0.38f, 0.82f))
+                )
+            )
+            borderBrush = Brush.verticalGradient(
+                listOf(
+                    Color.White.copy(alpha = if (isDark) 0.36f else 0.85f),
+                    colors.outlineVariant.copy(alpha = if (isDark) 0.26f else 0.40f)
+                )
+            )
+            borderWidth = 1.dp
+            shadowElev = if (elevated) 6.dp else 2.dp
+        }
+
+        GlassStyle.ACRYLIC -> {
+            // Fluent Design Acrylic: tinted frost + cached tiled BitmapShader micro-grain
+            val tinted = lerp(baseSurface, colors.primaryContainer, if (isDark) 0.20f else 0.14f)
+            fillBrush = Brush.linearGradient(
+                listOf(
+                    tinted.copy(alpha = (alpha * 0.86f).coerceIn(0.54f, 0.92f)),
+                    baseSurface.copy(alpha = (alpha * 0.80f).coerceIn(0.48f, 0.88f))
+                )
+            )
+            borderBrush = Brush.linearGradient(
+                listOf(
+                    Color.White.copy(alpha = if (isDark) 0.32f else 0.85f),
+                    colors.primary.copy(alpha = 0.30f)
+                )
+            )
+            borderWidth = 1.dp
+            shadowElev = if (elevated) 5.dp else 1.dp
+        }
+
+        GlassStyle.MICA -> {
+            val ambient = lerp(baseSurface, colors.primary, if (isDark) 0.14f else 0.07f)
+            fillBrush = Brush.verticalGradient(
+                listOf(
+                    ambient.copy(alpha = (alpha + 0.16f).coerceAtMost(0.96f)),
+                    lerp(ambient, baseSurface, 0.35f).copy(alpha = (alpha + 0.12f).coerceAtMost(0.95f))
+                )
+            )
+            borderBrush = Brush.verticalGradient(
+                listOf(
+                    Color.White.copy(alpha = if (isDark) 0.16f else 0.72f),
+                    colors.outlineVariant.copy(alpha = if (isDark) 0.35f else 0.45f)
+                )
+            )
+            borderWidth = 0.8.dp
+            shadowElev = if (elevated) 4.dp else 1.dp
+        }
+
+        GlassStyle.MICA_ALT -> {
+            val deepAmbient = lerp(baseSurface, colors.tertiaryContainer, if (isDark) 0.28f else 0.18f)
+            fillBrush = Brush.linearGradient(
+                listOf(
+                    deepAmbient.copy(alpha = (alpha + 0.16f).coerceAtMost(0.97f)),
+                    lerp(deepAmbient, colors.secondaryContainer, 0.24f).copy(alpha = (alpha + 0.12f).coerceAtMost(0.95f))
+                )
+            )
+            borderBrush = Brush.linearGradient(
+                listOf(
+                    colors.primary.copy(alpha = 0.38f),
+                    colors.outlineVariant.copy(alpha = 0.28f)
+                )
+            )
+            borderWidth = 1.dp
+            shadowElev = if (elevated) 5.dp else 2.dp
         }
 
         GlassStyle.GOOGLE_SYSTEM, GlassStyle.IOS_CUPERTINO -> {
             fillBrush = Brush.verticalGradient(listOf(baseSurface, baseSurface))
             borderBrush = Brush.verticalGradient(listOf(colors.outlineVariant, colors.outlineVariant))
             borderWidth = 1.dp
+            shadowElev = 0.dp
         }
     }
 
+    val cornerPx = settings.cornerRadiusDp
+
     Box(
         modifier = modifier
+            .shadow(
+                elevation = shadowElev,
+                shape = shape,
+                ambientColor = colors.primary.copy(alpha = 0.22f),
+                spotColor = colors.primary.copy(alpha = 0.18f)
+            )
             .clip(shape)
             .background(fillBrush, shape)
-            .drawBehind {
-                if (style == GlassStyle.ACRYLIC) {
-                    val step = 14f
-                    val dotColor = if (isDark) Color.White.copy(alpha = 0.03f) else Color.Black.copy(alpha = 0.025f)
-                    var x = 6f
-                    while (x < size.width) {
-                        var y = 6f
-                        while (y < size.height) {
-                            drawCircle(color = dotColor, radius = 0.9f, center = Offset(x, y))
-                            y += step
-                        }
-                        x += step
-                    }
-                } else if (style == GlassStyle.LIQUID_GLASS) {
-                    drawCircle(
-                        brush = Brush.radialGradient(
-                            colors = listOf(
-                                Color.White.copy(alpha = if (isDark) 0.09f else 0.30f),
-                                Color.Transparent
-                            ),
-                            center = Offset(size.width * 0.18f, size.height * 0.08f),
-                            radius = size.maxDimension * 0.55f
-                        )
+            .drawWithCache {
+                val rPx = cornerPx.dp.toPx()
+                val topSheenBrush = Brush.verticalGradient(
+                    colors = listOf(
+                        Color.White.copy(alpha = if (isDark) 0.12f else 0.48f),
+                        Color.Transparent
+                    ),
+                    startY = 0f,
+                    endY = size.height * 0.36f
+                )
+                val liquidPrism = if (style == GlassStyle.LIQUID_GLASS) {
+                    Brush.radialGradient(
+                        colors = listOf(
+                            Color.White.copy(alpha = if (isDark) 0.16f else 0.55f),
+                            colors.primary.copy(alpha = if (isDark) 0.08f else 0.06f),
+                            Color.Transparent
+                        ),
+                        center = Offset(size.width * 0.16f, size.height * 0.10f),
+                        radius = size.maxDimension * 0.60f
                     )
-                } else if (style == GlassStyle.STEAMED_GLASS) {
-                    drawCircle(
-                        brush = Brush.radialGradient(
-                            colors = listOf(
-                                Color.White.copy(alpha = if (isDark) 0.07f else 0.25f),
-                                Color.Transparent
-                            ),
-                            center = Offset(size.width * 0.78f, size.height * 0.24f),
-                            radius = size.maxDimension * 0.65f
-                        )
+                } else null
+                val steamCloud1 = if (style == GlassStyle.STEAMED_GLASS) {
+                    Brush.radialGradient(
+                        colors = listOf(
+                            Color.White.copy(alpha = if (isDark) 0.11f else 0.52f),
+                            Color.Transparent
+                        ),
+                        center = Offset(size.width * 0.78f, size.height * 0.24f),
+                        radius = size.maxDimension * 0.62f
+                    )
+                } else null
+                val steamCloud2 = if (style == GlassStyle.STEAMED_GLASS) {
+                    Brush.radialGradient(
+                        colors = listOf(
+                            colors.primary.copy(alpha = if (isDark) 0.09f else 0.07f),
+                            Color.Transparent
+                        ),
+                        center = Offset(size.width * 0.22f, size.height * 0.80f),
+                        radius = size.maxDimension * 0.52f
+                    )
+                } else null
+
+                onDrawBehind {
+                    if (acrylicNoiseBrush != null) {
+                        drawRect(brush = acrylicNoiseBrush)
+                    }
+                    if (liquidPrism != null) {
+                        drawRect(brush = liquidPrism)
+                    }
+                    if (steamCloud1 != null) {
+                        drawRect(brush = steamCloud1)
+                    }
+                    if (steamCloud2 != null) {
+                        drawRect(brush = steamCloud2)
+                    }
+                    // Subtle top-half optical sheen
+                    drawRoundRect(
+                        brush = topSheenBrush,
+                        cornerRadius = CornerRadius(rPx, rPx),
+                        size = Size(size.width, size.height * 0.42f)
                     )
                 }
             }
