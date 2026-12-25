@@ -31,6 +31,7 @@ Baygan («بایگان») uses a clean MVVM + central state engine architecture 
 2. Add its rendering recipe in `BayganSurface` inside `GlassSurface.kt`.
 
 ## Changelog
+- **v2.2 — High-Res Wallpapers, Macro Textures & Live Animated Galleries**: Bundled 8 HD bespoke wallpapers (`BuiltInWallpaper`) with live Ken Burns breathing motion and 4 PBR-style macro surface textures (`SurfaceTextureKind`) loaded asynchronously via Coil 2 (`AsyncImage`). Added visual wallpaper, texture, and live shader galleries inside **«ظاهر رابط کاربری»**, plus a 2-column live animated shader gallery and 6 live micro-effect preview toggles inside **«انیمیشن‌ها»**.
 - **v2.1 — Unified 13-Style Appearance & Crash-Free Liquid Glass**: Removed the extra Design Studio screen and merged all personalization into **«ظاهر رابط کاربری»** inside Settings with a live preview, list of the exact 13 requested styles (including **کریستالی**, **نولل (NullUi)**, **Glass HQ**, **LiquidGL**, **Vitro**, **Android Liquid Glass**), and explicit **اعمال** button. Fixed the Liquid Glass AGSL crash by moving per-card optics to safe GPU `drawWithCache` layering and hardening backdrop uniforms and sensor rotation guards. Harmonized `TopAppBar`, `StyledBottomBar`, and `NavigationRail` with every material recipe.
 - **v2.0 — Ultimate UI & Personalization Engine**: Added modular personalization engines, 26 shaders, 33 motion presets, Undo/Redo, unlimited JSON presets, local image palette extraction, custom font import, adaptive NavBar variants, and reorderable Home blocks.
 

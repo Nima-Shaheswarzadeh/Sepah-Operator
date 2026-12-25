@@ -235,7 +235,7 @@ fun ShaderBackdropHost(
 
         // 1b. Bundled high-resolution wallpaper with optional live Ken Burns motion
         val wallpaperRes = shaderCfg.builtInWallpaper.drawableRes
-        if (hasBuiltInWallpaper && wallpaperRes != null) {
+        if (wallpaperRes != null) {
             val previewPainter = if (LocalInspectionMode.current) painterResource(wallpaperRes) else null
             AsyncImage(
                 model = wallpaperRes,
