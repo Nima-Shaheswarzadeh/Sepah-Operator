@@ -7,6 +7,116 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import com.example.data.local.AccentPreset
 import com.example.data.local.GlassStyle
+import com.example.engine.ColorEngine
+import com.example.engine.ThemePresets
+import com.example.engine.UltimateProfile
+
+fun lightSchemeForProfile(profile: UltimateProfile): ColorScheme {
+    val spec = ThemePresets.specFor(profile.activeStylePreset)
+    val cCfg = profile.colors
+    val assist = profile.accessibility.colorBlindAssist
+    val highContrast = profile.accessibility.highContrastBoost
+
+    fun adapt(col: Color): Color = ColorEngine.applyColorBlindAssist(col, assist)
+
+    val primary = adapt(Color(if (cCfg.useCustomColors) cCfg.primaryHex else spec.lightPrimary))
+    val secondary = adapt(Color(if (cCfg.useCustomColors) cCfg.secondaryHex else spec.lightSecondary))
+    val tertiary = adapt(Color(if (cCfg.useCustomColors) cCfg.accentHex else spec.lightTertiary))
+    val bg = Color(if (cCfg.useCustomColors) cCfg.backgroundHex else spec.lightBg)
+    val surface = Color(if (cCfg.useCustomColors) cCfg.surfaceHex else spec.lightSurface)
+    val rawOnBg = Color(if (cCfg.useCustomColors) cCfg.textHex else spec.lightText)
+    val bgArgb = if (cCfg.useCustomColors) cCfg.backgroundHex else spec.lightBg
+    val fgArgb = if (cCfg.useCustomColors) cCfg.textHex else spec.lightText
+    val onBg = if (highContrast || ColorEngine.contrastRatio(fgArgb, bgArgb) < 4.5f) {
+        Color(ColorEngine.suggestReadableText(bgArgb))
+    } else rawOnBg
+
+    val onPrimary = Color(ColorEngine.suggestReadableText(if (cCfg.useCustomColors) cCfg.primaryHex else spec.lightPrimary))
+    val onSecondary = Color(ColorEngine.suggestReadableText(if (cCfg.useCustomColors) cCfg.secondaryHex else spec.lightSecondary))
+    val onTertiary = Color(ColorEngine.suggestReadableText(if (cCfg.useCustomColors) cCfg.accentHex else spec.lightTertiary))
+
+    return lightColorScheme(
+        primary = primary,
+        onPrimary = onPrimary,
+        primaryContainer = lerp(primary, Color.White, 0.84f),
+        onPrimaryContainer = lerp(primary, Color.Black, 0.58f),
+        secondary = secondary,
+        onSecondary = onSecondary,
+        secondaryContainer = lerp(secondary, Color.White, 0.85f),
+        onSecondaryContainer = lerp(secondary, Color.Black, 0.56f),
+        tertiary = tertiary,
+        onTertiary = onTertiary,
+        tertiaryContainer = lerp(tertiary, Color.White, 0.84f),
+        onTertiaryContainer = lerp(tertiary, Color.Black, 0.58f),
+        background = bg,
+        onBackground = onBg,
+        surface = surface,
+        onSurface = onBg,
+        surfaceVariant = lerp(bg, onBg, 0.08f),
+        onSurfaceVariant = lerp(onBg, bg, if (highContrast) 0.14f else 0.30f),
+        surfaceContainerLowest = Color.White,
+        surfaceContainerLow = surface,
+        surfaceContainer = lerp(surface, bg, 0.55f),
+        surfaceContainerHigh = lerp(surface, primary, 0.05f),
+        surfaceContainerHighest = lerp(surface, onBg, 0.10f),
+        outline = lerp(onBg, bg, if (highContrast) 0.30f else 0.55f),
+        outlineVariant = lerp(onBg, bg, if (highContrast) 0.52f else 0.78f),
+        error = Color(cCfg.errorHex),
+        onError = Color.White
+    )
+}
+
+fun darkSchemeForProfile(profile: UltimateProfile): ColorScheme {
+    val spec = ThemePresets.specFor(profile.activeStylePreset)
+    val cCfg = profile.colors
+    val assist = profile.accessibility.colorBlindAssist
+    val highContrast = profile.accessibility.highContrastBoost
+    val amoled = cCfg.amoledPureBlack || spec.amoledBlack
+
+    fun adapt(col: Color): Color = ColorEngine.applyColorBlindAssist(col, assist)
+
+    val primary = adapt(Color(if (cCfg.useCustomColors) cCfg.primaryHex else spec.darkPrimary))
+    val secondary = adapt(Color(if (cCfg.useCustomColors) cCfg.secondaryHex else spec.darkSecondary))
+    val tertiary = adapt(Color(if (cCfg.useCustomColors) cCfg.accentHex else spec.darkTertiary))
+    val bg = if (amoled) Color.Black else Color(if (cCfg.useCustomColors && ColorEngine.relativeLuminance(cCfg.backgroundHex) < 0.25) cCfg.backgroundHex else spec.darkBg)
+    val surface = if (amoled) Color(0xFF0A0C10) else Color(if (cCfg.useCustomColors && ColorEngine.relativeLuminance(cCfg.surfaceHex) < 0.28) cCfg.surfaceHex else spec.darkSurface)
+    val rawOnBg = Color(if (cCfg.useCustomColors && ColorEngine.relativeLuminance(cCfg.textHex) > 0.35) cCfg.textHex else spec.darkText)
+    val onBg = if (highContrast) Color(0xFFFFFFFF) else rawOnBg
+
+    val onPrimary = Color(ColorEngine.suggestReadableText(if (cCfg.useCustomColors) cCfg.primaryHex else spec.darkPrimary))
+    val onSecondary = Color(ColorEngine.suggestReadableText(if (cCfg.useCustomColors) cCfg.secondaryHex else spec.darkSecondary))
+    val onTertiary = Color(ColorEngine.suggestReadableText(if (cCfg.useCustomColors) cCfg.accentHex else spec.darkTertiary))
+
+    return darkColorScheme(
+        primary = primary,
+        onPrimary = onPrimary,
+        primaryContainer = lerp(primary, Color.Black, 0.56f),
+        onPrimaryContainer = lerp(primary, Color.White, 0.80f),
+        secondary = secondary,
+        onSecondary = onSecondary,
+        secondaryContainer = lerp(secondary, Color.Black, 0.56f),
+        onSecondaryContainer = lerp(secondary, Color.White, 0.80f),
+        tertiary = tertiary,
+        onTertiary = onTertiary,
+        tertiaryContainer = lerp(tertiary, Color.Black, 0.56f),
+        onTertiaryContainer = lerp(tertiary, Color.White, 0.80f),
+        background = bg,
+        onBackground = onBg,
+        surface = surface,
+        onSurface = onBg,
+        surfaceVariant = lerp(surface, Color.White, 0.08f),
+        onSurfaceVariant = lerp(onBg, bg, if (highContrast) 0.12f else 0.28f),
+        surfaceContainerLowest = if (amoled) Color.Black else lerp(bg, Color.Black, 0.30f),
+        surfaceContainerLow = surface,
+        surfaceContainer = lerp(surface, Color.White, 0.05f),
+        surfaceContainerHigh = lerp(surface, Color.White, 0.09f),
+        surfaceContainerHighest = lerp(surface, Color.White, 0.14f),
+        outline = lerp(onBg, bg, if (highContrast) 0.28f else 0.50f),
+        outlineVariant = lerp(onBg, bg, if (highContrast) 0.50f else 0.74f),
+        error = Color(0xFFFF6B6B),
+        onError = Color(0xFF4F0005)
+    )
+}
 
 fun lightSchemeForPreset(preset: AccentPreset, glassStyle: GlassStyle): ColorScheme {
     val primary = if (glassStyle == GlassStyle.IOS_CUPERTINO) Color(0xFF007AFF) else Color(preset.primaryHex)

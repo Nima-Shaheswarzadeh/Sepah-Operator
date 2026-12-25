@@ -4,11 +4,20 @@ import android.os.Bundle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.FolderCopy
 import androidx.compose.material.icons.filled.Home
@@ -41,9 +50,14 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -54,15 +68,17 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
-import com.example.data.local.GlassStyle
 import com.example.data.local.LockMode
+import com.example.engine.HapticEngine
+import com.example.engine.MotionEngine
+import com.example.engine.NavBarVariant
+import com.example.engine.NavPlacement
+import com.example.engine.PerformanceMonitor
 import com.example.security.SecurityHelper
 import com.example.ui.components.AppLockScreen
 import com.example.ui.components.DynamicAppBackdrop
 import com.example.ui.components.SplashIntroOverlay
-import com.example.ui.components.bayganContentTransform
-import com.example.ui.components.bayganEnterTransition
-import com.example.ui.components.bayganExitTransition
+import com.example.ui.screens.DesignStudioScreen
 import com.example.ui.screens.HomeScreen
 import com.example.ui.screens.LibraryScreen
 import com.example.ui.screens.MapScreen
@@ -94,6 +110,9 @@ object StatsRoute
 @Serializable
 object MapRoute
 
+@Serializable
+object DesignStudioRoute
+
 private data class NavTabItem(
     val title: String,
     val selectedIcon: ImageVector,
@@ -103,6 +122,16 @@ private data class NavTabItem(
 
 class MainActivity : FragmentActivity() {
 
+    override fun onResume() {
+        super.onResume()
+        PerformanceMonitor.setAppForeground(true)
+    }
+
+    override fun onPause() {
+        super.onPause()
+        PerformanceMonitor.setAppForeground(false)
+    }
+
     @OptIn(ExperimentalMaterial3WindowSizeClassApi::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -111,12 +140,13 @@ class MainActivity : FragmentActivity() {
         setContent {
             val viewModel: BayganViewModel = viewModel()
             val settings by viewModel.settings.collectAsStateWithLifecycle()
+            val ultimateProfile by viewModel.ultimateProfile.collectAsStateWithLifecycle()
             val isUnlocked by viewModel.isUnlocked.collectAsStateWithLifecycle()
             val windowSizeClass = calculateWindowSizeClass(this)
 
             var showSplash by rememberSaveable { mutableStateOf(settings.showSplashAnimation) }
 
-            BayganTheme(settings = settings) {
+            BayganTheme(settings = settings, ultimateProfile = ultimateProfile) {
                 DynamicAppBackdrop {
                     if (!isUnlocked && settings.lockMode != LockMode.NONE) {
                         val biometricAvailable = remember { SecurityHelper.isBiometricAvailable(this@MainActivity) }
@@ -160,8 +190,10 @@ private fun BayganAppRoot(
     val navController = rememberNavController()
     val snackbarHostState = remember { SnackbarHostState() }
     val strings = LocalAppStrings.current
+    val view = LocalView.current
 
     val settings by viewModel.settings.collectAsStateWithLifecycle()
+    val profile by viewModel.ultimateProfile.collectAsStateWithLifecycle()
     val allRecords by viewModel.allRecords.collectAsStateWithLifecycle()
     val filteredRecords by viewModel.filteredRecords.collectAsStateWithLifecycle()
     val searchQuery by viewModel.searchQuery.collectAsStateWithLifecycle()
@@ -187,17 +219,28 @@ private fun BayganAppRoot(
         )
     }
 
+    val reducedMotion = profile.accessibility.reducedMotion
+
     NavHost(
         navController = navController,
         startDestination = MainTabsRoute,
-        enterTransition = { bayganEnterTransition(settings.animationStyle, settings.animationSpeed) },
-        exitTransition = { bayganExitTransition(settings.animationStyle, settings.animationSpeed) },
-        popEnterTransition = { bayganEnterTransition(settings.animationStyle, settings.animationSpeed) },
-        popExitTransition = { bayganExitTransition(settings.animationStyle, settings.animationSpeed) }
+        enterTransition = { MotionEngine.enterTransition(profile.animation, reducedMotion = reducedMotion) },
+        exitTransition = { MotionEngine.exitTransition(profile.animation, reducedMotion = reducedMotion) },
+        popEnterTransition = { MotionEngine.enterTransition(profile.animation, reducedMotion = reducedMotion) },
+        popExitTransition = { MotionEngine.exitTransition(profile.animation, reducedMotion = reducedMotion) }
     ) {
         composable<MainTabsRoute> {
-            val useRail = widthSizeClass != WindowWidthSizeClass.Compact
+            val useRail = when (profile.layout.navPlacement) {
+                NavPlacement.SIDE_RAIL -> true
+                NavPlacement.BOTTOM -> false
+                NavPlacement.AUTO -> widthSizeClass != WindowWidthSizeClass.Compact
+            }
             val isExpanded = widthSizeClass == WindowWidthSizeClass.Expanded
+
+            val selectTab: (Int) -> Unit = { idx ->
+                HapticEngine.perform(view, profile.haptics, HapticEngine.HapticEvent.TAB_SWITCH)
+                activeTab = idx
+            }
 
             Scaffold(
                 containerColor = Color.Transparent,
@@ -215,27 +258,13 @@ private fun BayganAppRoot(
                 },
                 bottomBar = {
                     if (!useRail) {
-                        val barBg = when (settings.glassStyle) {
-                            GlassStyle.IOS_CUPERTINO -> MaterialTheme.colorScheme.surface.copy(alpha = 0.94f)
-                            GlassStyle.GOOGLE_SYSTEM -> MaterialTheme.colorScheme.surfaceContainer
-                            else -> MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.88f)
-                        }
-                        NavigationBar(containerColor = barBg) {
-                            navItems.forEachIndexed { idx, item ->
-                                NavigationBarItem(
-                                    selected = activeTab == idx,
-                                    onClick = { activeTab = idx },
-                                    icon = {
-                                        Icon(
-                                            if (activeTab == idx) item.selectedIcon else item.unselectedIcon,
-                                            contentDescription = item.title
-                                        )
-                                    },
-                                    label = { Text(item.title, maxLines = 1) },
-                                    modifier = Modifier.testTag(item.tag)
-                                )
-                            }
-                        }
+                        StyledBottomBar(
+                            items = navItems,
+                            activeTab = activeTab,
+                            variant = profile.components.navBarVariant,
+                            glassOpacity = profile.liquidGlass.opacity,
+                            onSelect = selectTab
+                        )
                     }
                 }
             ) { innerPadding ->
@@ -249,7 +278,7 @@ private fun BayganAppRoot(
                             navItems.forEachIndexed { idx, item ->
                                 NavigationRailItem(
                                     selected = activeTab == idx,
-                                    onClick = { activeTab = idx },
+                                    onClick = { selectTab(idx) },
                                     icon = {
                                         Icon(
                                             if (activeTab == idx) item.selectedIcon else item.unselectedIcon,
@@ -270,7 +299,12 @@ private fun BayganAppRoot(
                     AnimatedContent(
                         targetState = activeTab,
                         transitionSpec = {
-                            bayganContentTransform(settings.animationStyle, settings.animationSpeed, !strings.isEnglish)
+                            MotionEngine.contentTransform(
+                                cfg = profile.animation,
+                                preset = profile.animation.tabSwitch,
+                                isRtl = !strings.isEnglish,
+                                reducedMotion = reducedMotion
+                            )
                         },
                         label = "tab_switch",
                         modifier = Modifier
@@ -283,7 +317,7 @@ private fun BayganAppRoot(
                                 settings = settings,
                                 onCreateRecord = { navController.navigate(RecordEditorRoute(null)) },
                                 onOpenRecord = { id -> navController.navigate(RecordDetailRoute(id)) },
-                                onOpenLibrary = { activeTab = 1 }
+                                onOpenLibrary = { selectTab(1) }
                             )
 
                             1 -> {
@@ -335,7 +369,8 @@ private fun BayganAppRoot(
                                 viewModel = viewModel,
                                 onOpenStats = { navController.navigate(StatsRoute) },
                                 onOpenMap = { navController.navigate(MapRoute) },
-                                onOpenSyncHub = { navController.navigate(SyncHubRoute) }
+                                onOpenSyncHub = { navController.navigate(SyncHubRoute) },
+                                onOpenDesignStudio = { navController.navigate(DesignStudioRoute) }
                             )
                         }
                     }
@@ -391,6 +426,148 @@ private fun BayganAppRoot(
                 onOpenRecord = { id -> navController.navigate(RecordDetailRoute(id)) },
                 onNavigateBack = { navController.popBackStack() }
             )
+        }
+
+        composable<DesignStudioRoute> {
+            DesignStudioScreen(
+                viewModel = viewModel,
+                onNavigateBack = { navController.popBackStack() }
+            )
+        }
+    }
+}
+
+@Composable
+private fun StyledBottomBar(
+    items: List<NavTabItem>,
+    activeTab: Int,
+    variant: NavBarVariant,
+    glassOpacity: Float,
+    onSelect: (Int) -> Unit
+) {
+    val colors = MaterialTheme.colorScheme
+    when (variant) {
+        NavBarVariant.FLOATING_GLASS_PILL -> {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .navigationBarsPadding()
+                    .padding(horizontal = 20.dp, vertical = 10.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .shadow(10.dp, RoundedCornerShape(32.dp), ambientColor = colors.primary.copy(0.25f))
+                        .clip(RoundedCornerShape(32.dp))
+                        .background(colors.surface.copy(alpha = glassOpacity.coerceIn(0.65f, 0.94f)))
+                        .border(
+                            1.dp,
+                            Brush.linearGradient(listOf(Color.White.copy(0.55f), colors.primary.copy(0.35f))),
+                            RoundedCornerShape(32.dp)
+                        )
+                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                    horizontalArrangement = Arrangement.SpaceEvenly,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    items.forEachIndexed { idx, item ->
+                        val selected = idx == activeTab
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(24.dp))
+                                .background(if (selected) colors.primaryContainer.copy(alpha = 0.85f) else Color.Transparent)
+                                .clickable { onSelect(idx) }
+                                .padding(vertical = 8.dp)
+                                .testTag(item.tag),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Icon(
+                                if (selected) item.selectedIcon else item.unselectedIcon,
+                                contentDescription = item.title,
+                                tint = if (selected) colors.onPrimaryContainer else colors.onSurfaceVariant,
+                                modifier = Modifier.size(22.dp)
+                            )
+                            Text(
+                                item.title,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (selected) colors.onPrimaryContainer else colors.onSurfaceVariant,
+                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                maxLines = 1
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        NavBarVariant.HUD_DOCK -> {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .navigationBarsPadding()
+                    .padding(horizontal = 12.dp, vertical = 8.dp)
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(6.dp))
+                        .background(colors.surface.copy(alpha = 0.94f))
+                        .border(1.2.dp, colors.primary.copy(0.75f), RoundedCornerShape(6.dp))
+                        .padding(horizontal = 8.dp, vertical = 6.dp),
+                    horizontalArrangement = Arrangement.SpaceEvenly
+                ) {
+                    items.forEachIndexed { idx, item ->
+                        val selected = idx == activeTab
+                        Row(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(4.dp))
+                                .background(if (selected) colors.primary.copy(0.18f) else Color.Transparent)
+                                .clickable { onSelect(idx) }
+                                .padding(vertical = 10.dp)
+                                .testTag(item.tag),
+                            horizontalArrangement = Arrangement.Center,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                if (selected) item.selectedIcon else item.unselectedIcon,
+                                contentDescription = item.title,
+                                tint = if (selected) colors.primary else colors.onSurfaceVariant,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        NavBarVariant.MINIMAL_FLAT -> {
+            NavigationBar(containerColor = colors.surface, tonalElevation = 0.dp) {
+                items.forEachIndexed { idx, item ->
+                    NavigationBarItem(
+                        selected = activeTab == idx,
+                        onClick = { onSelect(idx) },
+                        icon = { Icon(if (activeTab == idx) item.selectedIcon else item.unselectedIcon, contentDescription = item.title) },
+                        label = { Text(item.title, maxLines = 1) },
+                        modifier = Modifier.testTag(item.tag)
+                    )
+                }
+            }
+        }
+
+        NavBarVariant.MATERIAL_BAR -> {
+            NavigationBar(containerColor = colors.surfaceContainer.copy(alpha = 0.90f)) {
+                items.forEachIndexed { idx, item ->
+                    NavigationBarItem(
+                        selected = activeTab == idx,
+                        onClick = { onSelect(idx) },
+                        icon = { Icon(if (activeTab == idx) item.selectedIcon else item.unselectedIcon, contentDescription = item.title) },
+                        label = { Text(item.title, maxLines = 1) },
+                        modifier = Modifier.testTag(item.tag)
+                    )
+                }
+            }
         }
     }
 }

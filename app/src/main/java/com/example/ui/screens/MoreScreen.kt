@@ -141,6 +141,7 @@ fun MoreScreen(
     onOpenStats: () -> Unit,
     onOpenMap: () -> Unit,
     onOpenSyncHub: () -> Unit,
+    onOpenDesignStudio: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -268,6 +269,16 @@ fun MoreScreen(
                         SectionGroupTitle(if (strings.isEnglish) "Settings" else "تنظیمات بخش‌بندی‌شده")
                         BayganSurface {
                             Column {
+                                MoreMenuRow(
+                                    title = if (strings.isEnglish) "Design Studio (38 Styles • Shaders • Glass)" else "استودیوی طراحی و شخصی‌سازی پیشرفته",
+                                    subtitle = if (strings.isEnglish) "Themes, Liquid Glass, AGSL shaders, 33 animations, fonts & JSON presets" else "۳۸ استایل مستقل، شیشه مایع، ۲۶ شیدر، ۳۳ انیمیشن و پروفایل JSON",
+                                    icon = Icons.Default.Palette,
+                                    badgeColor = Color(0xFF7C3AED),
+                                    density = density,
+                                    onClick = onOpenDesignStudio,
+                                    testTag = "more_design_studio_row"
+                                )
+                                SubtleRowDivider()
                                 MoreMenuRow(
                                     title = if (strings.isEnglish) "Operator Identity" else "نام و هویت اپراتور",
                                     subtitle = settings.operatorName,

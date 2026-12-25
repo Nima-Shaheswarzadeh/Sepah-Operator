@@ -23,6 +23,9 @@ import com.example.data.sync.NearbySyncManager
 import com.example.data.sync.P2pSyncUiState
 import com.example.data.sync.SyncBundleExporter
 import com.example.data.sync.SyncTransportMode
+import com.example.engine.PersonalizationStore
+import com.example.engine.SavedThemePreset
+import com.example.engine.UltimateProfile
 import com.example.security.SecurityHelper
 import com.example.util.toEnglishDigits
 import kotlinx.coroutines.Dispatchers
@@ -44,6 +47,7 @@ class BayganViewModel(application: Application) : AndroidViewModel(application) 
     private val database = AppDatabase.getInstance(application)
     val repository = RecordRepository(database.recordDao())
     val settingsRepository = SettingsRepository(application)
+    val personalizationStore = PersonalizationStore(application)
     private val locationHelper = LocationHelper(application)
     private val excelExporter = ExcelExporter(application)
     private val specCardRenderer = SpecCardRenderer(application)
@@ -53,6 +57,13 @@ class BayganViewModel(application: Application) : AndroidViewModel(application) 
 
     val settings: StateFlow<AppSettings> = settingsRepository.settingsFlow
         .stateIn(viewModelScope, SharingStarted.Eagerly, AppSettings())
+
+    val ultimateProfile: StateFlow<UltimateProfile> = personalizationStore.profileFlow
+        .stateIn(viewModelScope, SharingStarted.Eagerly, UltimateProfile())
+
+    val savedPresets: StateFlow<List<SavedThemePreset>> = personalizationStore.savedPresets
+    val canUndo: StateFlow<Boolean> = personalizationStore.canUndo
+    val canRedo: StateFlow<Boolean> = personalizationStore.canRedo
 
     val allRecords: StateFlow<List<RecordEntity>> = repository.allActiveRecords
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
@@ -87,6 +98,8 @@ class BayganViewModel(application: Application) : AndroidViewModel(application) 
         viewModelScope.launch {
             val initialSettings = settingsRepository.settingsFlow.first()
             _isUnlocked.value = initialSettings.lockMode == LockMode.NONE
+            personalizationStore.seedIfMissing(initialSettings)
+            personalizationStore.loadSavedPresets()
         }
     }
 
@@ -274,6 +287,78 @@ class BayganViewModel(application: Application) : AndroidViewModel(application) 
             }
         }
     }
+
+    // Ultimate Personalization Engine actions
+    fun applyUltimateProfile(next: UltimateProfile, recordUndo: Boolean = true) {
+        val prev = ultimateProfile.value
+        viewModelScope.launch {
+            personalizationStore.saveProfile(prev, next, recordUndo = recordUndo)
+            personalizationStore.mirrorToLegacyRepository(next, settingsRepository)
+        }
+    }
+
+    fun undoTheme() {
+        val current = ultimateProfile.value
+        viewModelScope.launch {
+            val restored = personalizationStore.undo(current)
+            if (restored != null) {
+                personalizationStore.mirrorToLegacyRepository(restored, settingsRepository)
+            }
+        }
+    }
+
+    fun redoTheme() {
+        val current = ultimateProfile.value
+        viewModelScope.launch {
+            val restored = personalizationStore.redo(current)
+            if (restored != null) {
+                personalizationStore.mirrorToLegacyRepository(restored, settingsRepository)
+            }
+        }
+    }
+
+    fun saveThemePreset(name: String, category: String) {
+        viewModelScope.launch {
+            personalizationStore.savePreset(name, category, ultimateProfile.value)
+            _statusMessage.value = if (isEnglish()) "Theme preset saved" else "پروفایل طراحی ذخیره شد"
+        }
+    }
+
+    fun toggleFavoritePreset(id: String) {
+        viewModelScope.launch { personalizationStore.toggleFavorite(id) }
+    }
+
+    fun deleteSavedPreset(id: String) {
+        viewModelScope.launch { personalizationStore.deletePreset(id) }
+    }
+
+    fun exportThemeJsonToUri(uri: Uri) {
+        viewModelScope.launch {
+            runCatching { personalizationStore.exportProfileToUri(uri, ultimateProfile.value) }
+                .onSuccess {
+                    _statusMessage.value = if (isEnglish()) "Theme JSON exported" else "فایل JSON تم ذخیره شد"
+                }
+                .onFailure {
+                    _statusMessage.value = if (isEnglish()) "Export failed: ${it.localizedMessage}" else "خطا در خروجی تم"
+                }
+        }
+    }
+
+    fun importThemeJsonFromUri(uri: Uri) {
+        viewModelScope.launch {
+            runCatching { personalizationStore.importProfileFromUri(uri) }
+                .onSuccess { imported ->
+                    applyUltimateProfile(imported)
+                    _statusMessage.value = if (isEnglish()) "Theme JSON applied" else "تم جدید اعمال شد"
+                }
+                .onFailure {
+                    _statusMessage.value = if (isEnglish()) "Invalid JSON preset" else "فایل JSON نامعتبر است"
+                }
+        }
+    }
+
+    suspend fun createShareThemeIntent(): Intent =
+        personalizationStore.createShareThemeIntent(ultimateProfile.value, ultimateProfile.value.activeStylePreset.name.lowercase())
 
     override fun onCleared() {
         super.onCleared()

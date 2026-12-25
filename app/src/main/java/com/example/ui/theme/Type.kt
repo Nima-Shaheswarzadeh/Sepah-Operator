@@ -1,6 +1,10 @@
 package com.example.ui.theme
 
+import android.graphics.Typeface
 import androidx.compose.material3.Typography
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
@@ -8,6 +12,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.data.local.AppFontOption
+import com.example.engine.TypographyEngineConfig
+import java.io.File
 
 val VazirmatnFontFamily = FontFamily(
     Font(R.font.vazirmatn, FontWeight.Normal),
@@ -72,6 +78,8 @@ val JetBrainsMonoFontFamily = FontFamily(
     Font(R.font.jetbrains_mono, FontWeight.Bold)
 )
 
+private val cachedCustomFonts = mutableMapOf<String, FontFamily>()
+
 fun fontFamilyFor(option: AppFontOption): FontFamily = when (option) {
     AppFontOption.VAZIRMATN -> VazirmatnFontFamily
     AppFontOption.CAIRO -> CairoFontFamily
@@ -84,80 +92,60 @@ fun fontFamilyFor(option: AppFontOption): FontFamily = when (option) {
     AppFontOption.JETBRAINS_MONO -> JetBrainsMonoFontFamily
 }
 
-fun typographyFor(option: AppFontOption): Typography {
-    val family = fontFamilyFor(option)
+fun fontFamilyForEngine(cfg: TypographyEngineConfig): FontFamily {
+    val customPath = cfg.customFontPath
+    if (!customPath.isNullOrBlank()) {
+        val file = File(customPath)
+        if (file.exists()) {
+            return cachedCustomFonts.getOrPut(customPath) {
+                runCatching { FontFamily(Typeface.createFromFile(file)) }
+                    .getOrElse { fontFamilyFor(cfg.fontOption) }
+            }
+        }
+    }
+    return fontFamilyFor(cfg.fontOption)
+}
+
+private fun shiftWeight(base: FontWeight, offset: Int): FontWeight {
+    val shifted = (base.weight + offset * 100).coerceIn(300, 900)
+    return FontWeight(shifted)
+}
+
+fun typographyFor(option: AppFontOption): Typography =
+    typographyForEngine(TypographyEngineConfig(fontOption = option))
+
+fun typographyForEngine(cfg: TypographyEngineConfig, glowColor: Color = Color(0xFF38BDF8)): Typography {
+    val family = fontFamilyForEngine(cfg)
+    val scale = cfg.textScale.coerceIn(0.80f, 1.40f)
+    val lineScale = cfg.lineHeightScale.coerceIn(0.85f, 1.45f)
+    val letterSp = cfg.letterSpacingSp.coerceIn(-0.8f, 3.0f).sp
+    val shadow = when {
+        cfg.textGlowEnabled -> Shadow(color = glowColor.copy(alpha = 0.65f), offset = Offset.Zero, blurRadius = 10f)
+        cfg.textShadowEnabled -> Shadow(color = Color.Black.copy(alpha = 0.28f), offset = Offset(1f, 2f), blurRadius = 4f)
+        else -> null
+    }
+
+    fun style(size: Float, line: Float, weight: FontWeight, withShadow: Boolean = false) = TextStyle(
+        fontFamily = family,
+        fontWeight = shiftWeight(weight, cfg.weightOffset),
+        fontSize = (size * scale).sp,
+        lineHeight = (line * scale * lineScale).sp,
+        letterSpacing = letterSp,
+        shadow = if (withShadow) shadow else null
+    )
+
     return Typography(
-        displaySmall = TextStyle(
-            fontFamily = family,
-            fontWeight = FontWeight.Bold,
-            fontSize = 30.sp,
-            lineHeight = 42.sp
-        ),
-        headlineMedium = TextStyle(
-            fontFamily = family,
-            fontWeight = FontWeight.Bold,
-            fontSize = 23.sp,
-            lineHeight = 33.sp
-        ),
-        headlineSmall = TextStyle(
-            fontFamily = family,
-            fontWeight = FontWeight.SemiBold,
-            fontSize = 19.sp,
-            lineHeight = 29.sp
-        ),
-        titleLarge = TextStyle(
-            fontFamily = family,
-            fontWeight = FontWeight.Bold,
-            fontSize = 18.sp,
-            lineHeight = 27.sp
-        ),
-        titleMedium = TextStyle(
-            fontFamily = family,
-            fontWeight = FontWeight.SemiBold,
-            fontSize = 16.sp,
-            lineHeight = 24.sp
-        ),
-        titleSmall = TextStyle(
-            fontFamily = family,
-            fontWeight = FontWeight.Medium,
-            fontSize = 14.sp,
-            lineHeight = 21.sp
-        ),
-        bodyLarge = TextStyle(
-            fontFamily = family,
-            fontWeight = FontWeight.Normal,
-            fontSize = 15.sp,
-            lineHeight = 24.sp
-        ),
-        bodyMedium = TextStyle(
-            fontFamily = family,
-            fontWeight = FontWeight.Normal,
-            fontSize = 14.sp,
-            lineHeight = 22.sp
-        ),
-        bodySmall = TextStyle(
-            fontFamily = family,
-            fontWeight = FontWeight.Normal,
-            fontSize = 12.sp,
-            lineHeight = 18.sp
-        ),
-        labelLarge = TextStyle(
-            fontFamily = family,
-            fontWeight = FontWeight.SemiBold,
-            fontSize = 14.sp,
-            lineHeight = 20.sp
-        ),
-        labelMedium = TextStyle(
-            fontFamily = family,
-            fontWeight = FontWeight.Medium,
-            fontSize = 12.sp,
-            lineHeight = 16.sp
-        ),
-        labelSmall = TextStyle(
-            fontFamily = family,
-            fontWeight = FontWeight.Medium,
-            fontSize = 11.sp,
-            lineHeight = 16.sp
-        )
+        displaySmall = style(30f, 42f, FontWeight.Bold, withShadow = true),
+        headlineMedium = style(23f, 33f, FontWeight.Bold, withShadow = true),
+        headlineSmall = style(19f, 29f, FontWeight.SemiBold, withShadow = true),
+        titleLarge = style(18f, 27f, FontWeight.Bold, withShadow = true),
+        titleMedium = style(16f, 24f, FontWeight.SemiBold),
+        titleSmall = style(14f, 21f, FontWeight.Medium),
+        bodyLarge = style(15f, 24f, FontWeight.Normal),
+        bodyMedium = style(14f, 22f, FontWeight.Normal),
+        bodySmall = style(12f, 18f, FontWeight.Normal),
+        labelLarge = style(14f, 20f, FontWeight.SemiBold),
+        labelMedium = style(12f, 16f, FontWeight.Medium),
+        labelSmall = style(11f, 16f, FontWeight.Medium)
     )
 }
