@@ -65,60 +65,12 @@ object MotionEngine {
         preset: MotionPreset = cfg.primaryPreset,
         isRtl: Boolean = true,
         reducedMotion: Boolean = false
-    ): ContentTransform {
-        if (reducedMotion || preset == MotionPreset.NONE) {
-            return EnterTransition.None togetherWith ExitTransition.None
-        }
-        val d = durationMs(cfg)
-        val easing = easingFor(cfg.easingCurve)
-        val dir = if (isRtl) -1 else 1
-        val damping = cfg.damping.coerceIn(0.35f, 1.0f)
-        val stiffness = cfg.stiffness.coerceIn(100f, 900f)
-
-        return when (preset) {
-            MotionPreset.SPRING, MotionPreset.BOUNCE, MotionPreset.ELASTIC -> (
-                fadeIn(tween(d, easing = easing)) + scaleIn(
-                    initialScale = if (preset == MotionPreset.ELASTIC) 0.88f else 0.94f,
-                    animationSpec = spring(
-                        dampingRatio = if (preset == MotionPreset.BOUNCE) 0.55f else damping,
-                        stiffness = stiffness
-                    )
-                )
-                ) togetherWith (fadeOut(tween(d / 2)) + scaleOut(targetScale = 0.96f, animationSpec = tween(d / 2)))
-
-            MotionPreset.SLIDE, MotionPreset.PARALLAX, MotionPreset.SCROLL_ANIMATION -> (
-                slideInHorizontally(tween(d, easing = easing)) { (it / 4) * dir } + fadeIn(tween(d))
-                ) togetherWith (
-                slideOutHorizontally(tween(d, easing = easing)) { (-it / 5) * dir } + fadeOut(tween(d / 2))
-                )
-
-            MotionPreset.SCALE, MotionPreset.ZOOM, MotionPreset.HERO_TRANSITION, MotionPreset.SHARED_ELEMENT -> (
-                scaleIn(
-                    initialScale = if (preset == MotionPreset.ZOOM) 0.84f else 0.92f,
-                    animationSpec = tween(d, easing = easing)
-                ) + fadeIn(tween(d))
-                ) togetherWith (
-                scaleOut(targetScale = 1.05f, animationSpec = tween(d / 2)) + fadeOut(tween(d / 2))
-                )
-
-            MotionPreset.STAGGER, MotionPreset.FLOATING, MotionPreset.WAVE, MotionPreset.DYNAMIC_LAYOUT -> (
-                slideInVertically(tween(d, easing = easing)) { it / 5 } + fadeIn(tween(d))
-                ) togetherWith (
-                slideOutVertically(tween(d / 2)) { -it / 8 } + fadeOut(tween(d / 2))
-                )
-
-            MotionPreset.ROTATION, MotionPreset.FLIP, MotionPreset.MORPH, MotionPreset.LIQUID_MOTION -> (
-                expandVertically(tween(d, easing = easing)) + scaleIn(
-                    initialScale = 0.93f,
-                    animationSpec = spring(dampingRatio = damping, stiffness = stiffness)
-                ) + fadeIn(tween(d))
-                ) togetherWith (
-                shrinkVertically(tween(d / 2)) + fadeOut(tween(d / 2))
-                )
-
-            else -> fadeIn(tween(d, easing = easing)) togetherWith fadeOut(tween(d / 2))
-        }
-    }
+    ): ContentTransform = com.example.design.motion.DistinctMotionRegistry.contentTransform(
+        cfg = cfg,
+        preset = preset,
+        isRtl = isRtl,
+        reducedMotion = reducedMotion
+    )
 
     fun enterTransition(
         cfg: AnimationEngineConfig,

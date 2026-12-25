@@ -13,6 +13,7 @@ import androidx.datastore.preferences.preferencesDataStore
 import com.example.data.local.AppSettings
 import com.example.data.local.GlassStyle
 import com.example.data.local.SettingsRepository
+import com.example.design.tokens.DesignFamilies
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -186,8 +187,12 @@ class PersonalizationStore(private val context: Context) {
     }
 
     private fun migrateSchemaIfNeeded(profile: UltimateProfile): UltimateProfile {
-        if (profile.schemaVersion >= 1) return profile
-        return profile.copy(schemaVersion = 1)
+        if (profile.schemaVersion >= 2) return profile
+        val migratedFamily = DesignFamilies.migrateFromPreset(profile.activeStylePreset)
+        return profile.copy(
+            schemaVersion = 2,
+            designFamily = migratedFamily
+        )
     }
 
     /**

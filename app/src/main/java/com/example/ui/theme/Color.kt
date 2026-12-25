@@ -7,33 +7,39 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import com.example.data.local.AccentPreset
 import com.example.data.local.GlassStyle
+import com.example.design.tokens.DesignFamilies
 import com.example.engine.ColorEngine
 import com.example.engine.ThemePresets
 import com.example.engine.UltimateProfile
 
 fun lightSchemeForProfile(profile: UltimateProfile): ColorScheme {
-    val spec = ThemePresets.specFor(profile.activeStylePreset)
+    val famSpec = DesignFamilies.specFor(profile.designFamily)
     val cCfg = profile.colors
     val assist = profile.accessibility.colorBlindAssist
     val highContrast = profile.accessibility.highContrastBoost
 
     fun adapt(col: Color): Color = ColorEngine.applyColorBlindAssist(col, assist)
 
-    val primary = adapt(Color(if (cCfg.useCustomColors) cCfg.primaryHex else spec.lightPrimary))
-    val secondary = adapt(Color(if (cCfg.useCustomColors) cCfg.secondaryHex else spec.lightSecondary))
-    val tertiary = adapt(Color(if (cCfg.useCustomColors) cCfg.accentHex else spec.lightTertiary))
-    val bg = Color(if (cCfg.useCustomColors) cCfg.backgroundHex else spec.lightBg)
-    val surface = Color(if (cCfg.useCustomColors) cCfg.surfaceHex else spec.lightSurface)
-    val rawOnBg = Color(if (cCfg.useCustomColors) cCfg.textHex else spec.lightText)
-    val bgArgb = if (cCfg.useCustomColors) cCfg.backgroundHex else spec.lightBg
-    val fgArgb = if (cCfg.useCustomColors) cCfg.textHex else spec.lightText
+    val pHex = if (cCfg.useCustomColors) cCfg.primaryHex else famSpec.primaryHex
+    val sHex = if (cCfg.useCustomColors) cCfg.secondaryHex else famSpec.secondaryHex
+    val tHex = if (cCfg.useCustomColors) cCfg.accentHex else famSpec.tertiaryHex
+    val bgArgb = if (cCfg.useCustomColors) cCfg.backgroundHex else famSpec.lightBgHex
+    val sfArgb = if (cCfg.useCustomColors) cCfg.surfaceHex else famSpec.lightSurfaceHex
+    val fgArgb = if (cCfg.useCustomColors) cCfg.textHex else famSpec.lightTextHex
+
+    val primary = adapt(Color(pHex))
+    val secondary = adapt(Color(sHex))
+    val tertiary = adapt(Color(tHex))
+    val bg = Color(bgArgb)
+    val surface = Color(sfArgb)
+    val rawOnBg = Color(fgArgb)
     val onBg = if (highContrast || ColorEngine.contrastRatio(fgArgb, bgArgb) < 4.5f) {
         Color(ColorEngine.suggestReadableText(bgArgb))
     } else rawOnBg
 
-    val onPrimary = Color(ColorEngine.suggestReadableText(if (cCfg.useCustomColors) cCfg.primaryHex else spec.lightPrimary))
-    val onSecondary = Color(ColorEngine.suggestReadableText(if (cCfg.useCustomColors) cCfg.secondaryHex else spec.lightSecondary))
-    val onTertiary = Color(ColorEngine.suggestReadableText(if (cCfg.useCustomColors) cCfg.accentHex else spec.lightTertiary))
+    val onPrimary = Color(ColorEngine.suggestReadableText(pHex))
+    val onSecondary = Color(ColorEngine.suggestReadableText(sHex))
+    val onTertiary = Color(ColorEngine.suggestReadableText(tHex))
 
     return lightColorScheme(
         primary = primary,
@@ -67,25 +73,29 @@ fun lightSchemeForProfile(profile: UltimateProfile): ColorScheme {
 }
 
 fun darkSchemeForProfile(profile: UltimateProfile): ColorScheme {
-    val spec = ThemePresets.specFor(profile.activeStylePreset)
+    val famSpec = DesignFamilies.specFor(profile.designFamily)
     val cCfg = profile.colors
     val assist = profile.accessibility.colorBlindAssist
     val highContrast = profile.accessibility.highContrastBoost
-    val amoled = cCfg.amoledPureBlack || spec.amoledBlack
+    val amoled = cCfg.amoledPureBlack || famSpec.amoledPureBlack
 
     fun adapt(col: Color): Color = ColorEngine.applyColorBlindAssist(col, assist)
 
-    val primary = adapt(Color(if (cCfg.useCustomColors) cCfg.primaryHex else spec.darkPrimary))
-    val secondary = adapt(Color(if (cCfg.useCustomColors) cCfg.secondaryHex else spec.darkSecondary))
-    val tertiary = adapt(Color(if (cCfg.useCustomColors) cCfg.accentHex else spec.darkTertiary))
-    val bg = if (amoled) Color.Black else Color(if (cCfg.useCustomColors && ColorEngine.relativeLuminance(cCfg.backgroundHex) < 0.25) cCfg.backgroundHex else spec.darkBg)
-    val surface = if (amoled) Color(0xFF0A0C10) else Color(if (cCfg.useCustomColors && ColorEngine.relativeLuminance(cCfg.surfaceHex) < 0.28) cCfg.surfaceHex else spec.darkSurface)
-    val rawOnBg = Color(if (cCfg.useCustomColors && ColorEngine.relativeLuminance(cCfg.textHex) > 0.35) cCfg.textHex else spec.darkText)
+    val pHex = if (cCfg.useCustomColors) cCfg.primaryHex else famSpec.primaryHex
+    val sHex = if (cCfg.useCustomColors) cCfg.secondaryHex else famSpec.secondaryHex
+    val tHex = if (cCfg.useCustomColors) cCfg.accentHex else famSpec.tertiaryHex
+
+    val primary = adapt(Color(pHex))
+    val secondary = adapt(Color(sHex))
+    val tertiary = adapt(Color(tHex))
+    val bg = if (amoled) Color.Black else Color(if (cCfg.useCustomColors && ColorEngine.relativeLuminance(cCfg.backgroundHex) < 0.25) cCfg.backgroundHex else famSpec.darkBgHex)
+    val surface = if (amoled) Color(0xFF0A0C10) else Color(if (cCfg.useCustomColors && ColorEngine.relativeLuminance(cCfg.surfaceHex) < 0.28) cCfg.surfaceHex else famSpec.darkSurfaceHex)
+    val rawOnBg = Color(if (cCfg.useCustomColors && ColorEngine.relativeLuminance(cCfg.textHex) > 0.35) cCfg.textHex else famSpec.darkTextHex)
     val onBg = if (highContrast) Color(0xFFFFFFFF) else rawOnBg
 
-    val onPrimary = Color(ColorEngine.suggestReadableText(if (cCfg.useCustomColors) cCfg.primaryHex else spec.darkPrimary))
-    val onSecondary = Color(ColorEngine.suggestReadableText(if (cCfg.useCustomColors) cCfg.secondaryHex else spec.darkSecondary))
-    val onTertiary = Color(ColorEngine.suggestReadableText(if (cCfg.useCustomColors) cCfg.accentHex else spec.darkTertiary))
+    val onPrimary = Color(ColorEngine.suggestReadableText(pHex))
+    val onSecondary = Color(ColorEngine.suggestReadableText(sHex))
+    val onTertiary = Color(ColorEngine.suggestReadableText(tHex))
 
     return darkColorScheme(
         primary = primary,

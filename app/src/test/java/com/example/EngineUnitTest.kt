@@ -137,4 +137,59 @@ class EngineUnitTest {
         val issues = ColorEngine.analyzeDesign(badProfile, isDark = false, apiLevel = 34, isLowRam = false)
         assertTrue(issues.any { it.isWarning })
     }
+
+    @Test
+    fun designEngine2CatalogCountsAndMigrations() {
+        assertEquals(20, com.example.design.tokens.DesignFamily.entries.size)
+        assertEquals(8, com.example.design.tokens.SwitchVariant.entries.size)
+        assertEquals(8, com.example.design.tokens.SliderVariant.entries.size)
+        assertEquals(8, com.example.design.tokens.NavDockVariant.entries.size)
+        assertEquals(5, com.example.design.tokens.ShapeGrammar.entries.size)
+        assertEquals(3, com.example.design.tokens.StudioLevel.entries.size)
+
+        val base = UltimateProfile()
+        for (fam in com.example.design.tokens.DesignFamily.entries) {
+            val spec = com.example.design.tokens.DesignFamilies.specFor(fam)
+            assertEquals(fam, spec.family)
+            val applied = com.example.design.tokens.DesignFamilies.applyFamily(base, fam)
+            assertEquals(fam, applied.designFamily)
+            assertEquals(spec.switchVariant, applied.components.switchVariant)
+            assertEquals(spec.sliderVariant, applied.components.sliderVariant)
+            assertEquals(spec.navDockVariant, applied.components.navDockVariant)
+            assertEquals(spec.shapeGrammar, applied.components.shapeGrammar)
+        }
+
+        // Verify migration from all 13 legacy presets
+        for (preset in UiStylePreset.entries) {
+            val migrated = com.example.design.tokens.DesignFamilies.migrateFromPreset(preset)
+            assertNotNull(migrated)
+        }
+
+        // Honest RendererTier capability probe
+        assertEquals(
+            com.example.design.core.RendererTier.REAL_OPTICAL_AGSL_BACKDROP,
+            com.example.design.core.probeRendererTier(34, true, PerformanceProfile.BALANCED)
+        )
+        assertEquals(
+            com.example.design.core.RendererTier.RENDER_EFFECT_BLUR_BACKDROP,
+            com.example.design.core.probeRendererTier(31, true, PerformanceProfile.BALANCED)
+        )
+        assertEquals(
+            com.example.design.core.RendererTier.COMPAT_FROSTED_FALLBACK,
+            com.example.design.core.probeRendererTier(29, true, PerformanceProfile.BALANCED)
+        )
+        assertEquals(
+            com.example.design.core.RendererTier.COMPAT_FROSTED_FALLBACK,
+            com.example.design.core.probeRendererTier(35, true, PerformanceProfile.BATTERY_SAVER)
+        )
+    }
+
+    @Test
+    fun v22VisualAssetsAndDistinctShadersPreserved() {
+        val agslPresets = ShaderBackdropPreset.entries.filter { it.usesAgslOnApi33 }
+        assertTrue("Expected >= 10 AGSL shaders, found ${agslPresets.size}", agslPresets.size >= 10)
+        assertEquals(9, com.example.engine.BuiltInWallpaper.entries.size)
+        assertEquals(5, com.example.engine.SurfaceTextureKind.entries.size)
+        assertTrue(UltimateProfile().shader.wallpaperKenBurns)
+    }
 }

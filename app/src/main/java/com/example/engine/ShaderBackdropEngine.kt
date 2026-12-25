@@ -139,12 +139,18 @@ fun ShaderBackdropHost(
     val shaderCfg = profile.shader
     val isForeground by PerformanceMonitor.isAppInForeground.collectAsStateWithLifecycle()
 
-    val animateContinuously = PerformanceMonitor.shouldAnimateContinuously(
+    val hasBuiltInWallpaper = shaderCfg.builtInWallpaper != BuiltInWallpaper.NONE &&
+        shaderCfg.builtInWallpaper.drawableRes != null
+    val canAnimate = PerformanceMonitor.shouldAnimateContinuously(
         perf = profile.performance,
         accessibility = profile.accessibility,
         isForeground = isForeground
-    ) && shaderCfg.backdropPreset != ShaderBackdropPreset.SYSTEM_CLEAN &&
+    )
+    val animateShader = canAnimate &&
+        shaderCfg.backdropPreset != ShaderBackdropPreset.SYSTEM_CLEAN &&
         shaderCfg.backdropPreset != ShaderBackdropPreset.LOCAL_IMAGE
+    val animateWallpaper = canAnimate && hasBuiltInWallpaper && shaderCfg.wallpaperKenBurns
+    val animateContinuously = animateShader || animateWallpaper
 
     val tilt by rememberDeviceTilt(
         enabled = animateContinuously && shaderCfg.motionReactive &&
@@ -198,8 +204,6 @@ fun ShaderBackdropHost(
         }
     } else Modifier
 
-    val hasBuiltInWallpaper = shaderCfg.builtInWallpaper != BuiltInWallpaper.NONE &&
-        shaderCfg.builtInWallpaper.drawableRes != null
     val kenBurnsScale = if (hasBuiltInWallpaper && shaderCfg.wallpaperKenBurns && animateContinuously) {
         1.04f + 0.08f * (0.5f + 0.5f * sin(timePhase * 0.5f))
     } else 1.02f

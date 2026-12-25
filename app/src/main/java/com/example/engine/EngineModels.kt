@@ -12,6 +12,11 @@ import com.example.data.local.IconVisualStyle
 import com.example.data.local.LibraryCardStyle
 import com.example.data.local.ThemeMode
 import com.example.data.local.UiDensity
+import com.example.design.tokens.DesignFamily
+import com.example.design.tokens.NavDockVariant
+import com.example.design.tokens.ShapeGrammar
+import com.example.design.tokens.SliderVariant
+import com.example.design.tokens.SwitchVariant
 import kotlinx.serialization.Serializable
 
 /**
@@ -470,7 +475,11 @@ data class ComponentEngineConfig(
     val buttonHeightDp: Float = 48f,
     val controlCornerDp: Float = 16f,
     val borderWidthDp: Float = 1.0f,
-    val paddingScale: Float = 1.0f
+    val paddingScale: Float = 1.0f,
+    val switchVariant: SwitchVariant = SwitchVariant.NATIVE_MATERIAL,
+    val sliderVariant: SliderVariant = SliderVariant.MATERIAL,
+    val navDockVariant: NavDockVariant = NavDockVariant.MATERIAL_BAR,
+    val shapeGrammar: ShapeGrammar = ShapeGrammar.ROUNDED
 )
 
 @Serializable
@@ -514,8 +523,9 @@ data class PerformanceEngineConfig(
  */
 @Serializable
 data class UltimateProfile(
-    val schemaVersion: Int = 1,
+    val schemaVersion: Int = 2,
     val activeStylePreset: UiStylePreset = UiStylePreset.MATERIAL_YOU,
+    val designFamily: DesignFamily = DesignFamily.MATERIAL_3_EXPRESSIVE,
     val themeMode: ThemeMode = ThemeMode.AUTO,
     val colors: ColorEngineConfig = ColorEngineConfig(),
     val material: MaterialEngineConfig = MaterialEngineConfig(),

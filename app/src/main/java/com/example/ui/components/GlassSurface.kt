@@ -36,6 +36,11 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import com.example.data.local.IconVisualStyle
+import com.example.design.core.LocalAppBackdrop
+import com.example.design.core.LocalRendererTier
+import com.example.design.core.RendererTier
+import com.example.design.core.probeRendererTier
+import com.example.design.renderer.liquidglass.bayganRealBackdropGlass
 import com.example.engine.ShaderBackdropHost
 import com.example.engine.SurfaceMaterialKind
 import com.example.engine.SurfaceTextureKind
@@ -47,6 +52,8 @@ import com.example.engine.rememberProceduralNoiseBrush
 import com.example.ui.theme.LocalDeviceCapabilities
 import com.example.ui.theme.LocalIsDarkTheme
 import com.example.ui.theme.LocalUltimateProfile
+import com.kyant.backdrop.backdrops.layerBackdrop
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 
 @Composable
 fun DynamicAppBackdrop(
@@ -57,15 +64,24 @@ fun DynamicAppBackdrop(
     val capabilities = LocalDeviceCapabilities.current
     val isDark = LocalIsDarkTheme.current
     val colors = MaterialTheme.colorScheme
+    val layerBackdrop = rememberLayerBackdrop()
+    val rendererTier = probeRendererTier(capabilities, profile.performance)
 
     Box(modifier = modifier.fillMaxSize()) {
+        // Capture ONLY the underlying wallpaper + animated shader layer to avoid recursive draw loops.
         ShaderBackdropHost(
             profile = profile,
             capabilities = capabilities,
             isDark = isDark,
-            modifier = Modifier.fillMaxSize()
+            modifier = Modifier
+                .fillMaxSize()
+                .layerBackdrop(layerBackdrop)
         )
-        CompositionLocalProvider(LocalContentColor provides colors.onBackground) {
+        CompositionLocalProvider(
+            LocalContentColor provides colors.onBackground,
+            LocalAppBackdrop provides layerBackdrop,
+            LocalRendererTier provides rendererTier
+        ) {
             content()
         }
     }
@@ -357,11 +373,43 @@ fun BayganSurface(
     val isTitanium = mat.kind == SurfaceMaterialKind.TITANIUM
     val isFrosted = mat.kind == SurfaceMaterialKind.FROSTED
     val isCrystal = mat.kind == SurfaceMaterialKind.CRYSTAL || mat.kind == SurfaceMaterialKind.LIQUID_GLASS
+    val isOpticalGlass = mat.kind in setOf(
+        SurfaceMaterialKind.LIQUID_GLASS,
+        SurfaceMaterialKind.CRYSTAL,
+        SurfaceMaterialKind.FROSTED,
+        SurfaceMaterialKind.GLASSMORPHISM,
+        SurfaceMaterialKind.ACRYLIC,
+        SurfaceMaterialKind.GLASS_HQ_PRISM,
+        SurfaceMaterialKind.LIQUID_GL_LENS,
+        SurfaceMaterialKind.VITRO_SHADER,
+        SurfaceMaterialKind.ANDROID_LIQUID_OPTICS
+    )
+    val liveBackdrop = LocalAppBackdrop.current
+    val rendererTier = LocalRendererTier.current
+    val useRealBackdrop = isOpticalGlass &&
+        glass.enabled &&
+        liveBackdrop != null &&
+        rendererTier != RendererTier.COMPAT_FROSTED_FALLBACK &&
+        overrideProfile == null
+
+    val opticalModifier = if (useRealBackdrop) {
+        Modifier.bayganRealBackdropGlass(
+            shape = resolvedShape,
+            config = glass,
+            isDark = isDark,
+            tintColor = baseSurface,
+            explicitBackdrop = liveBackdrop,
+            explicitTier = rendererTier,
+            elevatedShadow = elevated
+        )
+    } else {
+        Modifier
+    }
 
     Box(
         modifier = interactionMod
             .let {
-                if (shadowElev > 0.dp) {
+                if (!useRealBackdrop && shadowElev > 0.dp) {
                     it.shadow(
                         elevation = shadowElev,
                         shape = resolvedShape,
@@ -370,8 +418,12 @@ fun BayganSurface(
                     )
                 } else it
             }
+            .then(opticalModifier)
             .clip(resolvedShape)
-            .background(fillBrush, resolvedShape)
+            .then(
+                if (useRealBackdrop) Modifier
+                else Modifier.background(fillBrush, resolvedShape)
+            )
             .drawWithCache {
                 val rPx = cornerDp.dp.toPx()
                 val topSheen = Brush.verticalGradient(

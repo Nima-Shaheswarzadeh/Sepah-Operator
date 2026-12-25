@@ -56,6 +56,8 @@ import coil.compose.AsyncImage
 import com.example.data.local.IconVisualStyle
 import com.example.data.local.ThemeMode
 import com.example.data.local.UiDensity
+import com.example.design.studio.designStudio2Section
+import com.example.design.tokens.StudioLevel
 import com.example.engine.AnimatedShaderPreviewTile
 import com.example.engine.BuiltInWallpaper
 import com.example.engine.NavBarVariant
@@ -88,10 +90,26 @@ fun LazyListScope.appearanceSettingsSection(
     onUpdateProfile: (UltimateProfile) -> Unit,
     onResetDefaults: () -> Unit,
     isEnglish: Boolean,
-    density: Float
+    density: Float,
+    studioLevel: StudioLevel = StudioLevel.ADVANCED,
+    onSelectStudioLevel: (StudioLevel) -> Unit = {},
+    onOpenOpticalLab: () -> Unit = {},
+    onOpenSandboxPreview: () -> Unit = {}
 ) {
     val draftSpec = ThemePresets.specFor(draftPreset)
     val isDraftActive = activeProfile.activeStylePreset == draftPreset
+
+    // 0. Design Studio 2.0 (20 families, 8x switches/sliders/docks, Optical Lab & Real Sandbox)
+    designStudio2Section(
+        activeProfile = activeProfile,
+        studioLevel = studioLevel,
+        onSelectStudioLevel = onSelectStudioLevel,
+        onUpdateProfile = onUpdateProfile,
+        onOpenOpticalLab = onOpenOpticalLab,
+        onOpenSandboxPreview = onOpenSandboxPreview,
+        isEnglish = isEnglish,
+        density = density
+    )
 
     // 1. Live Preview + Apply Button
     item(key = "appearance_live_preview") {

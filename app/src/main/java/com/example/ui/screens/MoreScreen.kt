@@ -144,6 +144,8 @@ fun MoreScreen(
     onOpenStats: () -> Unit,
     onOpenMap: () -> Unit,
     onOpenSyncHub: () -> Unit,
+    onOpenOpticalLab: () -> Unit = {},
+    onOpenSandboxPreview: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -156,6 +158,7 @@ fun MoreScreen(
     var draftPreset by rememberSaveable(activeProfile.activeStylePreset) {
         mutableStateOf(activeProfile.activeStylePreset)
     }
+    var studioLevel by rememberSaveable { mutableStateOf(com.example.design.tokens.StudioLevel.ADVANCED) }
     var operatorDraft by remember(settings.operatorName) { mutableStateOf(settings.operatorName) }
     var showPinDialog by remember { mutableStateOf(false) }
     var pendingLockMode by remember { mutableStateOf(LockMode.PIN) }
@@ -461,7 +464,11 @@ fun MoreScreen(
                                     viewModel.applyUltimateProfile(reset)
                                 },
                                 isEnglish = strings.isEnglish,
-                                density = density
+                                density = density,
+                                studioLevel = studioLevel,
+                                onSelectStudioLevel = { studioLevel = it },
+                                onOpenOpticalLab = onOpenOpticalLab,
+                                onOpenSandboxPreview = onOpenSandboxPreview
                             )
                         }
 

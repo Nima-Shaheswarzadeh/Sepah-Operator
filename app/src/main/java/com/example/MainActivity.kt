@@ -69,6 +69,10 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import com.example.data.local.LockMode
+import com.example.design.components.BayganNavItem
+import com.example.design.components.BayganNavigationBar
+import com.example.design.preview.OpticalTestLabScreen
+import com.example.design.preview.RealSandboxPreviewScreen
 import com.example.engine.HapticEngine
 import com.example.engine.MotionEngine
 import com.example.engine.NavBarVariant
@@ -108,6 +112,12 @@ object StatsRoute
 
 @Serializable
 object MapRoute
+
+@Serializable
+object OpticalTestLabRoute
+
+@Serializable
+object SandboxPreviewRoute
 
 private data class NavTabItem(
     val title: String,
@@ -258,12 +268,10 @@ private fun BayganAppRoot(
                 },
                 bottomBar = {
                     if (!useRail) {
-                        StyledBottomBar(
-                            items = navItems,
+                        BayganNavigationBar(
+                            items = navItems.map { BayganNavItem(it.title, it.selectedIcon, it.unselectedIcon, it.tag) },
                             activeTab = activeTab,
-                            variant = profile.components.navBarVariant,
-                            materialKind = profile.material.kind,
-                            glassOpacity = profile.liquidGlass.opacity,
+                            variant = profile.components.navDockVariant,
                             onSelect = selectTab
                         )
                     }
@@ -370,7 +378,9 @@ private fun BayganAppRoot(
                                 viewModel = viewModel,
                                 onOpenStats = { navController.navigate(StatsRoute) },
                                 onOpenMap = { navController.navigate(MapRoute) },
-                                onOpenSyncHub = { navController.navigate(SyncHubRoute) }
+                                onOpenSyncHub = { navController.navigate(SyncHubRoute) },
+                                onOpenOpticalLab = { navController.navigate(OpticalTestLabRoute) },
+                                onOpenSandboxPreview = { navController.navigate(SandboxPreviewRoute) }
                             )
                         }
                     }
@@ -424,6 +434,25 @@ private fun BayganAppRoot(
             MapScreen(
                 records = allRecords,
                 onOpenRecord = { id -> navController.navigate(RecordDetailRoute(id)) },
+                onNavigateBack = { navController.popBackStack() }
+            )
+        }
+
+        composable<OpticalTestLabRoute> {
+            OpticalTestLabScreen(
+                activeProfile = profile,
+                onSaveGlassConfig = { updatedGlass ->
+                    viewModel.applyUltimateProfile(profile.copy(liquidGlass = updatedGlass))
+                },
+                onNavigateBack = { navController.popBackStack() }
+            )
+        }
+
+        composable<SandboxPreviewRoute> {
+            RealSandboxPreviewScreen(
+                originalProfile = profile,
+                settings = settings,
+                onApplyProfile = { updated -> viewModel.applyUltimateProfile(updated) },
                 onNavigateBack = { navController.popBackStack() }
             )
         }
