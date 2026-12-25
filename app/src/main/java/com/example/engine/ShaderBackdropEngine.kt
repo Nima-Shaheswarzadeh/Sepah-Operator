@@ -44,8 +44,11 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalInspectionMode
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import coil.compose.AsyncImage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -195,7 +198,22 @@ fun ShaderBackdropHost(
         }
     } else Modifier
 
+    val hasBuiltInWallpaper = shaderCfg.builtInWallpaper != BuiltInWallpaper.NONE &&
+        shaderCfg.builtInWallpaper.drawableRes != null
+    val kenBurnsScale = if (hasBuiltInWallpaper && shaderCfg.wallpaperKenBurns && animateContinuously) {
+        1.04f + 0.08f * (0.5f + 0.5f * sin(timePhase * 0.5f))
+    } else 1.02f
+    val kenBurnsX = if (hasBuiltInWallpaper && shaderCfg.wallpaperKenBurns && animateContinuously) {
+        14f * cos(timePhase * 0.5f)
+    } else 0f
+    val kenBurnsY = if (hasBuiltInWallpaper && shaderCfg.wallpaperKenBurns && animateContinuously) {
+        10f * sin(timePhase * 0.5f)
+    } else 0f
+
     Box(modifier = modifier.fillMaxSize().then(touchModifier)) {
+        // 0. Solid base behind everything
+        Box(modifier = Modifier.fillMaxSize().background(cBg))
+
         // 1. User Local Image mode (via zero-permission PickVisualMedia)
         if (shaderCfg.backdropPreset == ShaderBackdropPreset.LOCAL_IMAGE) {
             val bmp = rememberDecodedBackdropBitmap(shaderCfg.localImageUri)
@@ -211,17 +229,45 @@ fun ShaderBackdropHost(
                         .fillMaxSize()
                         .background(cBg.copy(alpha = (1f - shaderCfg.intensity * 0.55f).coerceIn(0.32f, 0.85f)))
                 )
-            } else {
-                Box(modifier = Modifier.fillMaxSize().background(cBg))
             }
             return@Box
         }
 
-        // 2. Clean System backdrop
+        // 1b. Bundled high-resolution wallpaper with optional live Ken Burns motion
+        val wallpaperRes = shaderCfg.builtInWallpaper.drawableRes
+        if (hasBuiltInWallpaper && wallpaperRes != null) {
+            val previewPainter = if (LocalInspectionMode.current) painterResource(wallpaperRes) else null
+            AsyncImage(
+                model = wallpaperRes,
+                contentDescription = null,
+                placeholder = previewPainter,
+                error = previewPainter,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer {
+                        scaleX = kenBurnsScale
+                        scaleY = kenBurnsScale
+                        translationX = kenBurnsX + tilt.x * 16f
+                        translationY = kenBurnsY + tilt.y * 16f
+                    }
+                    .then(blurMod)
+            )
+            // Soft adaptive scrim for rock-solid text legibility over rich artwork
+            val scrimAlpha = (1f - shaderCfg.wallpaperOpacity).coerceIn(0.08f, 0.72f)
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(cBg.copy(alpha = scrimAlpha))
+            )
+        }
+
+        // 2. Clean System backdrop (no shader overlay)
         if (shaderCfg.backdropPreset == ShaderBackdropPreset.SYSTEM_CLEAN) {
-            Box(modifier = Modifier.fillMaxSize().background(cBg))
             return@Box
         }
+
+        val shaderOverlayAlpha = if (hasBuiltInWallpaper) 0.44f else 1f
 
         // 3. Real AGSL RuntimeShader path on Android 13+ (API 33+)
         val useAgsl = shaderCfg.backdropPreset.usesAgslOnApi33 &&
@@ -252,7 +298,12 @@ fun ShaderBackdropHost(
                     else -> c3
                 }
                 val shaderBrush = remember(runtimeShader) { ShaderBrush(runtimeShader) }
-                Canvas(modifier = Modifier.fillMaxSize().then(blurMod)) {
+                Canvas(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .graphicsLayer { alpha = shaderOverlayAlpha }
+                        .then(blurMod)
+                ) {
                     if (size.width < 2f || size.height < 2f) return@Canvas
                     val drawn = runCatching {
                         runtimeShader.setFloatUniform("uResolution", size.width, size.height)
@@ -314,7 +365,12 @@ fun ShaderBackdropHost(
             }
         }
 
-        Canvas(modifier = Modifier.fillMaxSize().then(blurMod)) {
+        Canvas(
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer { alpha = shaderOverlayAlpha }
+                .then(blurMod)
+        ) {
             val w = size.width
             val h = size.height
             val shiftX = tilt.x * 28f
@@ -322,7 +378,9 @@ fun ShaderBackdropHost(
             val amp = shaderCfg.intensity.coerceIn(0.2f, 1f)
             val glowAlpha = shaderCfg.glow.coerceIn(0f, 1f)
 
-            drawRect(color = cBg)
+            if (!hasBuiltInWallpaper) {
+                drawRect(color = cBg)
+            }
 
             when (shaderCfg.backdropPreset) {
                 ShaderBackdropPreset.AURORA,
@@ -626,3 +684,215 @@ fun ShaderBackdropHost(
 }
 
 private fun absSin(v: Float): Float = kotlin.math.abs(sin(v))
+
+/**
+ * Lightweight, 100% crash-free live animated thumbnail preview for any ShaderBackdropPreset.
+ * Designed for galleries inside Appearance & Animations without spawning AGSL shaders per tile.
+ */
+@Composable
+fun AnimatedShaderPreviewTile(
+    preset: ShaderBackdropPreset,
+    isDark: Boolean,
+    primary: Color,
+    secondary: Color,
+    tertiary: Color,
+    modifier: Modifier = Modifier
+) {
+    val transition = rememberInfiniteTransition(label = "preview_${preset.name}")
+    val phase by transition.animateFloat(
+        initialValue = 0f,
+        targetValue = (2f * PI.toFloat()),
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 5200, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "preview_phase_${preset.name}"
+    )
+
+    val points = remember(preset) {
+        val r = Random(preset.ordinal * 31 + 17)
+        List(14) { Triple(r.nextFloat(), r.nextFloat(), 0.35f + r.nextFloat() * 0.65f) }
+    }
+
+    Canvas(modifier = modifier) {
+        val w = size.width
+        val h = size.height
+        if (w < 2f || h < 2f) return@Canvas
+        val bg = if (isDark) Color(0xFF0A0F1F) else Color(0xFF142038)
+        drawRect(bg)
+
+        when (preset) {
+            ShaderBackdropPreset.SYSTEM_CLEAN -> {
+                drawRect(if (isDark) Color(0xFF141821) else Color(0xFFEAF0F8))
+            }
+            ShaderBackdropPreset.AURORA,
+            ShaderBackdropPreset.DYNAMIC_MESH_GRADIENT,
+            ShaderBackdropPreset.NEBULA -> {
+                val cA = if (preset == ShaderBackdropPreset.NEBULA) Color(0xFF7C3AED) else primary
+                val cB = if (preset == ShaderBackdropPreset.NEBULA) Color(0xFFEC4899) else secondary
+                val cC = if (preset == ShaderBackdropPreset.NEBULA) Color(0xFF38BDF8) else tertiary
+                drawCircle(
+                    Brush.radialGradient(listOf(cA.copy(0.85f), Color.Transparent), Offset(w * (0.28f + 0.18f * cos(phase)), h * (0.35f + 0.16f * sin(phase))), w * 0.68f),
+                    w * 0.68f, Offset(w * (0.28f + 0.18f * cos(phase)), h * (0.35f + 0.16f * sin(phase)))
+                )
+                drawCircle(
+                    Brush.radialGradient(listOf(cB.copy(0.80f), Color.Transparent), Offset(w * (0.72f - 0.16f * sin(phase)), h * (0.62f - 0.16f * cos(phase))), w * 0.65f),
+                    w * 0.65f, Offset(w * (0.72f - 0.16f * sin(phase)), h * (0.62f - 0.16f * cos(phase)))
+                )
+                drawCircle(
+                    Brush.radialGradient(listOf(cC.copy(0.55f), Color.Transparent), Offset(w * 0.5f, h * (0.22f + 0.25f * absSin(phase))), w * 0.50f),
+                    w * 0.50f, Offset(w * 0.5f, h * (0.22f + 0.25f * absSin(phase)))
+                )
+            }
+            ShaderBackdropPreset.LIQUID_WAVES,
+            ShaderBackdropPreset.WATER_RIPPLE -> {
+                drawRect(Brush.verticalGradient(listOf(Color(0xFF0A2463), Color(0xFF1E88E5))))
+                for (i in 0..2) {
+                    val path = Path()
+                    val yBase = h * (0.34f + i * 0.22f)
+                    path.moveTo(0f, h)
+                    path.lineTo(0f, yBase)
+                    val steps = 16
+                    for (s in 0..steps) {
+                        val x = w * s / steps
+                        val y = yBase + sin(s * 0.6f + phase + i * 1.4f) * (h * 0.11f)
+                        path.lineTo(x, y)
+                    }
+                    path.lineTo(w, h)
+                    path.close()
+                    drawPath(path, listOf(Color(0xFF38BDF8), Color(0xFF60A5FA), Color(0xFF93C5FD))[i].copy(alpha = 0.48f))
+                }
+            }
+            ShaderBackdropPreset.FIRE -> {
+                drawRect(Brush.verticalGradient(listOf(Color(0xFF1E0804), Color(0xFF5A1103))))
+                for (i in 0..3) {
+                    val cx = w * (0.22f + i * 0.19f + 0.06f * sin(phase + i))
+                    val cy = h * (0.78f - 0.18f * absSin(phase * 1.4f + i))
+                    drawCircle(
+                        Brush.radialGradient(listOf(Color(0xFFFFD166).copy(0.90f), Color(0xFFFF4500).copy(0.65f), Color.Transparent), Offset(cx, cy), w * 0.34f),
+                        w * 0.34f, Offset(cx, cy)
+                    )
+                }
+            }
+            ShaderBackdropPreset.PLASMA,
+            ShaderBackdropPreset.HOLOGRAPHIC_SURFACE -> {
+                drawRect(
+                    Brush.linearGradient(
+                        listOf(Color(0xFF00F5D4), Color(0xFF6366F1), Color(0xFFFF79C6), Color(0xFF38BDF8)),
+                        start = Offset(w * sin(phase) * 0.4f, 0f),
+                        end = Offset(w * (0.8f + 0.2f * cos(phase)), h)
+                    )
+                )
+                drawCircle(
+                    Brush.radialGradient(listOf(Color.White.copy(0.42f), Color.Transparent), Offset(w * (0.5f + 0.3f * cos(phase)), h * 0.45f), w * 0.45f),
+                    w * 0.45f, Offset(w * (0.5f + 0.3f * cos(phase)), h * 0.45f)
+                )
+            }
+            ShaderBackdropPreset.RETRO_SYNTHWAVE -> {
+                drawRect(Brush.verticalGradient(listOf(Color(0xFF14002E), Color(0xFF4A005F), Color(0xFFFF0080))))
+                val sunR = size.minDimension * 0.28f
+                drawCircle(Brush.verticalGradient(listOf(Color(0xFFFFEA00), Color(0xFFFF2A85))), sunR, Offset(w * 0.5f, h * 0.42f))
+                val horizon = h * 0.58f
+                val drift = (phase / (2f * PI.toFloat())) * (h * 0.14f)
+                for (i in 0..4) {
+                    val y = horizon + ((i * h * 0.14f + drift) % (h * 0.44f))
+                    drawLine(Color(0xFF00F5FF).copy(0.75f), Offset(0f, y), Offset(w, y), 1.5f)
+                }
+            }
+            ShaderBackdropPreset.DIGITAL_RAIN -> {
+                drawRect(Color(0xFF040D08))
+                for (i in 0 until 9) {
+                    val x = w * (i + 0.5f) / 9f
+                    val y = ((phase / (2f * PI.toFloat()) + i * 0.17f) % 1f) * (h * 1.4f) - h * 0.2f
+                    drawLine(
+                        Brush.verticalGradient(listOf(Color.Transparent, Color(0xFF22C55E), Color(0xFFBBF7D0)), y - h * 0.32f, y),
+                        Offset(x, y - h * 0.32f), Offset(x, y), strokeWidth = 2.6f
+                    )
+                }
+            }
+            ShaderBackdropPreset.GALAXY,
+            ShaderBackdropPreset.STAR_FIELD -> {
+                drawRect(Color(0xFF050714))
+                points.forEachIndexed { idx, (px, py, sp) ->
+                    val tw = 0.35f + 0.65f * absSin(phase * 1.6f + idx)
+                    val x = ((px + (phase / (2f * PI.toFloat())) * 0.12f * sp) % 1f) * w
+                    drawCircle(Color.White.copy(alpha = tw), radius = 1.5f + sp * 2.2f, center = Offset(x, py * h))
+                }
+            }
+            ShaderBackdropPreset.PARTICLE_NETWORK -> {
+                drawRect(Color(0xFF0A1024))
+                val coords = points.take(8).mapIndexed { i, (px, py, _) ->
+                    Offset(w * (px + 0.08f * sin(phase + i)).coerceIn(0.08f, 0.92f), h * (py + 0.08f * cos(phase + i * 1.2f)).coerceIn(0.1f, 0.9f))
+                }
+                for (i in coords.indices) {
+                    for (j in i + 1 until coords.size) {
+                        if ((coords[i] - coords[j]).getDistance() < size.minDimension * 0.58f) {
+                            drawLine(primary.copy(alpha = 0.45f), coords[i], coords[j], 1.2f)
+                        }
+                    }
+                    drawCircle(secondary, 3.5f, coords[i])
+                }
+            }
+            ShaderBackdropPreset.FLOATING_ORBS,
+            ShaderBackdropPreset.ABSTRACT_3D -> {
+                listOf(primary, secondary, tertiary).forEachIndexed { i, col ->
+                    val cx = w * (0.28f + i * 0.22f + 0.09f * cos(phase + i))
+                    val cy = h * (0.35f + 0.24f * sin(phase + i * 1.5f))
+                    val r = size.minDimension * (0.20f + (i % 2) * 0.07f)
+                    drawCircle(Brush.radialGradient(listOf(Color.White.copy(0.75f), col.copy(0.85f), col.copy(0.15f)), Offset(cx - r * 0.3f, cy - r * 0.3f), r), r, Offset(cx, cy))
+                }
+            }
+            ShaderBackdropPreset.LIGHT_RAYS -> {
+                drawRect(Color(0xFF0B1426))
+                for (i in 0..3) {
+                    val x = w * (0.15f + i * 0.24f + 0.08f * sin(phase + i))
+                    drawLine(Brush.verticalGradient(listOf(primary.copy(0.65f), Color.Transparent), 0f, h), Offset(x - 16f, 0f), Offset(x + 28f, h), strokeWidth = 18f)
+                }
+            }
+            ShaderBackdropPreset.CIRCUIT_BOARD,
+            ShaderBackdropPreset.ANIMATED_GRID -> {
+                drawRect(Color(0xFF06101B))
+                val step = (size.minDimension / 5f).coerceAtLeast(10f)
+                var gx = 0f
+                while (gx <= w) {
+                    drawLine(Color(0xFF38BDF8).copy(0.28f), Offset(gx, 0f), Offset(gx, h), 1f)
+                    gx += step
+                }
+                var gy = (phase / (2f * PI.toFloat())) * step
+                while (gy <= h) {
+                    drawLine(Color(0xFF38BDF8).copy(0.32f), Offset(0f, gy), Offset(w, gy), 1f)
+                    gy += step
+                }
+                drawCircle(Color(0xFF22D3EE), 4f, Offset(w * absSin(phase), h * 0.5f))
+            }
+            ShaderBackdropPreset.METALLIC_SURFACE -> {
+                drawRect(Brush.linearGradient(listOf(Color(0xFF1E222B), Color(0xFF525A6A), Color(0xFF141820))))
+                val sx = w * absSin(phase * 0.6f)
+                drawRect(Brush.horizontalGradient(listOf(Color.Transparent, Color.White.copy(0.36f), Color.Transparent), sx - w * 0.22f, sx + w * 0.22f))
+            }
+            ShaderBackdropPreset.SMOKE -> {
+                drawRect(Color(0xFF111319))
+                for (i in 0..3) {
+                    val cx = w * (0.25f + i * 0.16f)
+                    val cy = h * (0.68f - 0.35f * absSin(phase * 0.7f + i * 0.8f))
+                    drawCircle(Brush.radialGradient(listOf(Color.White.copy(0.24f), Color.Transparent), Offset(cx, cy), w * 0.42f), w * 0.42f, Offset(cx, cy))
+                }
+            }
+            ShaderBackdropPreset.ORGANIC_SHAPES,
+            ShaderBackdropPreset.ANIMATED_GEOMETRIC_SHAPES -> {
+                drawRect(Color(0xFF0E162A))
+                drawCircle(primary.copy(0.65f), size.minDimension * 0.28f, Offset(w * 0.36f, h * (0.45f + 0.14f * sin(phase))))
+                drawCircle(secondary.copy(0.60f), size.minDimension * 0.22f, Offset(w * 0.68f, h * (0.55f - 0.14f * cos(phase))))
+            }
+            else -> {
+                drawRect(
+                    Brush.linearGradient(
+                        listOf(primary.copy(0.65f), secondary.copy(0.55f), tertiary.copy(0.50f)),
+                        start = Offset(0f, h * absSin(phase) * 0.4f),
+                        end = Offset(w, h)
+                    )
+                )
+            }
+        }
+    }
+}

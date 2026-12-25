@@ -29,11 +29,16 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalInspectionMode
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import coil.compose.AsyncImage
 import com.example.data.local.IconVisualStyle
 import com.example.engine.ShaderBackdropHost
 import com.example.engine.SurfaceMaterialKind
+import com.example.engine.SurfaceTextureKind
 import com.example.engine.UltimateProfile
 import com.example.engine.bayganAnimatedBeam
 import com.example.engine.bayganMagneticTouch
@@ -475,6 +480,20 @@ fun BayganSurface(
             .border(borderWidth, borderBrush, resolvedShape)
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
     ) {
+        val texRes = mat.surfaceTexture.drawableRes
+        if (texRes != null && mat.surfaceTexture != SurfaceTextureKind.NONE) {
+            val previewPainter = if (LocalInspectionMode.current) painterResource(texRes) else null
+            AsyncImage(
+                model = texRes,
+                contentDescription = null,
+                placeholder = previewPainter,
+                error = previewPainter,
+                contentScale = ContentScale.Crop,
+                alpha = mat.textureOpacity.coerceIn(0.05f, 0.44f) *
+                    (if (isDark && mat.surfaceTexture == SurfaceTextureKind.FROSTED_MARBLE) 0.55f else 1f),
+                modifier = Modifier.matchParentSize()
+            )
+        }
         CompositionLocalProvider(LocalContentColor provides resolvedContentColor) {
             content()
         }

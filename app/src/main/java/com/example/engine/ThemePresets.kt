@@ -48,7 +48,9 @@ data class StylePresetSpec(
     val amoledBlack: Boolean = false,
     val shimmer: Boolean = false,
     val animatedBorder: Boolean = false,
-    val glowPulse: Boolean = false
+    val glowPulse: Boolean = false,
+    val defaultWallpaper: BuiltInWallpaper = BuiltInWallpaper.NONE,
+    val defaultTexture: SurfaceTextureKind = SurfaceTextureKind.NONE
 )
 
 object ThemePresets {
@@ -65,7 +67,8 @@ object ThemePresets {
             ShaderBackdropPreset.AURORA, MotionPreset.SPRING,
             AppFontOption.VAZIRMATN, IconPackKind.ROUNDED, IconVisualStyle.IOS_COLORFUL,
             ButtonVariant.GLASS, CardVariant.GLASS, NavBarVariant.FLOATING_GLASS_PILL,
-            shimmer = true
+            shimmer = true,
+            defaultWallpaper = BuiltInWallpaper.LIQUID_AURORA
         ),
         // 2. کریستالی (Crystal)
         StylePresetSpec(
@@ -77,7 +80,9 @@ object ThemePresets {
             chromaticAberration = 0.48f, specular = 0.96f, frost = 0.10f,
             ShaderBackdropPreset.LIGHT_RAYS, MotionPreset.SCALE,
             AppFontOption.VAZIRMATN, IconPackKind.OUTLINED, IconVisualStyle.WIN11_MONOCHROME,
-            ButtonVariant.GLASS, CardVariant.GLASS, NavBarVariant.FLOATING_GLASS_PILL
+            ButtonVariant.GLASS, CardVariant.GLASS, NavBarVariant.FLOATING_GLASS_PILL,
+            defaultWallpaper = BuiltInWallpaper.CRYSTAL_PRISM,
+            defaultTexture = SurfaceTextureKind.IRIDESCENT_FOIL
         ),
         // 3. شیشه بخار مات یخ‌زده (Frosted Ice Glass)
         StylePresetSpec(
@@ -89,7 +94,9 @@ object ThemePresets {
             chromaticAberration = 0.10f, specular = 0.50f, frost = 0.78f,
             ShaderBackdropPreset.FLOATING_ORBS, MotionPreset.FADE,
             AppFontOption.VAZIRMATN, IconPackKind.ROUNDED, IconVisualStyle.IOS_COLORFUL,
-            ButtonVariant.TONAL, CardVariant.GLASS, NavBarVariant.FLOATING_GLASS_PILL
+            ButtonVariant.TONAL, CardVariant.GLASS, NavBarVariant.FLOATING_GLASS_PILL,
+            defaultWallpaper = BuiltInWallpaper.SUNSET_GLASS,
+            defaultTexture = SurfaceTextureKind.FROSTED_MARBLE
         ),
         // 4. فلوئنت ویندوز ۱۱ (Fluent Windows 11)
         StylePresetSpec(
@@ -113,7 +120,9 @@ object ThemePresets {
             chromaticAberration = 0.08f, specular = 0.42f, frost = 0.48f,
             ShaderBackdropPreset.NOISE, MotionPreset.SPRING,
             AppFontOption.VAZIRMATN, IconPackKind.ROUNDED, IconVisualStyle.WIN11_MONOCHROME,
-            ButtonVariant.TONAL, CardVariant.GLASS, NavBarVariant.FLOATING_GLASS_PILL
+            ButtonVariant.TONAL, CardVariant.GLASS, NavBarVariant.FLOATING_GLASS_PILL,
+            defaultWallpaper = BuiltInWallpaper.OBSIDIAN_SILK,
+            defaultTexture = SurfaceTextureKind.FROSTED_MARBLE
         ),
         // 6. متریال یو (Material You — Default)
         StylePresetSpec(
@@ -150,7 +159,9 @@ object ThemePresets {
             chromaticAberration = 0.0f, specular = 0.72f, frost = 0.05f,
             ShaderBackdropPreset.METALLIC_SURFACE, MotionPreset.SLIDE,
             AppFontOption.VAZIRMATN, IconPackKind.OUTLINED, IconVisualStyle.WIN11_MONOCHROME,
-            ButtonVariant.FILLED, CardVariant.OUTLINED, NavBarVariant.HUD_DOCK
+            ButtonVariant.FILLED, CardVariant.OUTLINED, NavBarVariant.HUD_DOCK,
+            defaultWallpaper = BuiltInWallpaper.OBSIDIAN_SILK,
+            defaultTexture = SurfaceTextureKind.BRUSHED_TITANIUM
         ),
         // 9. نولل (NullUi — zero-noise hairline obsidian minimalism)
         StylePresetSpec(
@@ -176,7 +187,9 @@ object ThemePresets {
             ShaderBackdropPreset.HOLOGRAPHIC_SURFACE, MotionPreset.SPRING,
             AppFontOption.VAZIRMATN, IconPackKind.ROUNDED, IconVisualStyle.IOS_COLORFUL,
             ButtonVariant.GLASS, CardVariant.GLASS, NavBarVariant.FLOATING_GLASS_PILL,
-            shimmer = true
+            shimmer = true,
+            defaultWallpaper = BuiltInWallpaper.MILKY_STUDIO,
+            defaultTexture = SurfaceTextureKind.IRIDESCENT_FOIL
         ),
         // 11. LiquidGL (screenshot: refractive optical blue lens floating over vibrant fluid blue waves)
         StylePresetSpec(
@@ -189,7 +202,8 @@ object ThemePresets {
             ShaderBackdropPreset.LIQUID_WAVES, MotionPreset.LIQUID_MOTION,
             AppFontOption.VAZIRMATN, IconPackKind.ROUNDED, IconVisualStyle.IOS_COLORFUL,
             ButtonVariant.GLASS, CardVariant.GLASS, NavBarVariant.FLOATING_GLASS_PILL,
-            shimmer = true
+            shimmer = true,
+            defaultWallpaper = BuiltInWallpaper.AZURE_WAVES
         ),
         // 12. Vitro (screenshot: deep electric blue/cyan/purple shader glassmorphism dashboard slabs)
         StylePresetSpec(
@@ -202,7 +216,9 @@ object ThemePresets {
             ShaderBackdropPreset.DYNAMIC_MESH_GRADIENT, MotionPreset.SCALE,
             AppFontOption.VAZIRMATN, IconPackKind.ROUNDED, IconVisualStyle.IOS_COLORFUL,
             ButtonVariant.NEON_GLOW, CardVariant.GRADIENT_BORDER, NavBarVariant.FLOATING_GLASS_PILL,
-            animatedBorder = true
+            animatedBorder = true,
+            defaultWallpaper = BuiltInWallpaper.VITRO_CYBER,
+            defaultTexture = SurfaceTextureKind.CARBON_WEAVE
         ),
         // 13. Android Liquid Glass (screenshot: real translucent pill buttons & tab bar with refraction height/amount/dispersion)
         StylePresetSpec(
@@ -215,7 +231,8 @@ object ThemePresets {
             ShaderBackdropPreset.WATER_RIPPLE, MotionPreset.SPRING,
             AppFontOption.VAZIRMATN, IconPackKind.ROUNDED, IconVisualStyle.IOS_COLORFUL,
             ButtonVariant.PILL, CardVariant.GLASS, NavBarVariant.FLOATING_GLASS_PILL,
-            shimmer = true
+            shimmer = true,
+            defaultWallpaper = BuiltInWallpaper.EMERALD_GLASS
         )
     ).associateBy { it.preset }
 
@@ -246,7 +263,8 @@ object ThemePresets {
                 borderOpacity = spec.borderOpacity,
                 grainIntensity = spec.grainIntensity,
                 shadowIntensity = spec.shadowIntensity,
-                specularHighlight = spec.specular
+                specularHighlight = spec.specular,
+                surfaceTexture = spec.defaultTexture
             ),
             liquidGlass = base.liquidGlass.copy(
                 enabled = spec.glassEnabled,
@@ -275,7 +293,8 @@ object ThemePresets {
                 backdropPreset = spec.shaderBackdrop,
                 primaryShaderHex = spec.darkPrimary,
                 secondaryShaderHex = spec.darkSecondary,
-                tertiaryShaderHex = spec.darkTertiary
+                tertiaryShaderHex = spec.darkTertiary,
+                builtInWallpaper = spec.defaultWallpaper
             ),
             components = base.components.copy(
                 buttonVariant = spec.buttonVariant,

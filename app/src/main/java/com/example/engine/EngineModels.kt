@@ -330,7 +330,9 @@ data class MaterialEngineConfig(
     val grainIntensity: Float = 0.15f,
     val shadowIntensity: Float = 0.35f,
     val innerShadowIntensity: Float = 0.18f,
-    val specularHighlight: Float = 0.45f
+    val specularHighlight: Float = 0.45f,
+    val surfaceTexture: SurfaceTextureKind = SurfaceTextureKind.NONE,
+    val textureOpacity: Float = 0.16f
 )
 
 @Serializable
@@ -454,7 +456,10 @@ data class ShaderEngineConfig(
     val useCustomColors: Boolean = false,
     val primaryShaderHex: Long = 0xFF1A73E8,
     val secondaryShaderHex: Long = 0xFF00C7BE,
-    val tertiaryShaderHex: Long = 0xFF7C3AED
+    val tertiaryShaderHex: Long = 0xFF7C3AED,
+    val builtInWallpaper: BuiltInWallpaper = BuiltInWallpaper.NONE,
+    val wallpaperOpacity: Float = 0.72f,
+    val wallpaperKenBurns: Boolean = true
 )
 
 @Serializable

@@ -45,6 +45,18 @@ class EngineUnitTest {
         assertEquals(14, SurfaceMaterialKind.entries.size)
         assertEquals(26, ShaderBackdropPreset.entries.size)
         assertEquals(33, MotionPreset.entries.size)
+        assertEquals(9, com.example.engine.BuiltInWallpaper.entries.size)
+        assertEquals(5, com.example.engine.SurfaceTextureKind.entries.size)
+        com.example.engine.BuiltInWallpaper.entries.forEach { wp ->
+            if (wp != com.example.engine.BuiltInWallpaper.NONE) {
+                assertNotNull("Wallpaper $wp missing drawable", wp.drawableRes)
+            }
+        }
+        com.example.engine.SurfaceTextureKind.entries.forEach { tex ->
+            if (tex != com.example.engine.SurfaceTextureKind.NONE) {
+                assertNotNull("Texture $tex missing drawable", tex.drawableRes)
+            }
+        }
     }
 
     @Test

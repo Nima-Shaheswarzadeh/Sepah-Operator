@@ -611,6 +611,14 @@ fun MoreScreen(
                                     density = density
                                 )
                             }
+
+                            // Rich Animated Effects, Micro-Interactions & Live Shader Gallery
+                            animatedEffectsGallerySection(
+                                activeProfile = activeProfile,
+                                onUpdateProfile = { updated -> viewModel.applyUltimateProfile(updated) },
+                                isEnglish = strings.isEnglish,
+                                density = density
+                            )
                         }
 
                         MoreSubPage.LAYOUTS -> {

@@ -43,16 +43,25 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import coil.compose.AsyncImage
 import com.example.data.local.IconVisualStyle
 import com.example.data.local.ThemeMode
 import com.example.data.local.UiDensity
+import com.example.engine.AnimatedShaderPreviewTile
+import com.example.engine.BuiltInWallpaper
 import com.example.engine.NavBarVariant
+import com.example.engine.ShaderBackdropPreset
 import com.example.engine.SurfaceMaterialKind
+import com.example.engine.SurfaceTextureKind
 import com.example.engine.ThemePresets
 import com.example.engine.UiStylePreset
 import com.example.engine.UltimateProfile
@@ -210,6 +219,276 @@ fun LazyListScope.appearanceSettingsSection(
                 Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                     Box(Modifier.size(8.dp).clip(CircleShape).background(c1))
                     Box(Modifier.size(8.dp).clip(CircleShape).background(c2))
+                }
+            }
+        }
+    }
+
+    // 2b. High-Resolution Wallpapers Gallery (8 bespoke bundled artworks + Ken Burns motion)
+    item(key = "appearance_wallpapers_gallery") {
+        val sh = activeProfile.shader
+        val num: (Int) -> String = { if (isEnglish) it.toString() else toPersianDigits(it.toString()) }
+        BayganSurface(modifier = Modifier.fillMaxWidth()) {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding((14 * density).dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = if (isEnglish) "Wallpapers & Art (8 HD)" else "تصاویر و پس‌زمینه‌های اختصاصی (۸ مدل HD)",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold
+                    )
+                    BayganStatusBadge(
+                        text = if (isEnglish) sh.builtInWallpaper.titleEn else sh.builtInWallpaper.titleFa,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
+
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    items(BuiltInWallpaper.entries, key = { "wp_${it.name}" }) { wp ->
+                        val selected = sh.builtInWallpaper == wp
+                        val res = wp.drawableRes
+                        Column(
+                            modifier = Modifier
+                                .width(86.dp)
+                                .clip(RoundedCornerShape(14.dp))
+                                .border(
+                                    width = if (selected) 2.2.dp else 1.dp,
+                                    color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant.copy(0.55f),
+                                    shape = RoundedCornerShape(14.dp)
+                                )
+                                .clickable {
+                                    onUpdateProfile(activeProfile.copy(shader = sh.copy(builtInWallpaper = wp)))
+                                }
+                                .testTag("wallpaper_${wp.name}"),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(124.dp)
+                                    .clip(RoundedCornerShape(topStart = 14.dp, topEnd = 14.dp))
+                                    .background(MaterialTheme.colorScheme.surfaceVariant)
+                            ) {
+                                if (res != null) {
+                                    val previewPainter = if (LocalInspectionMode.current) painterResource(res) else null
+                                    AsyncImage(
+                                        model = res,
+                                        contentDescription = if (isEnglish) wp.titleEn else wp.titleFa,
+                                        placeholder = previewPainter,
+                                        error = previewPainter,
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier.fillMaxWidth().height(124.dp)
+                                    )
+                                } else {
+                                    Box(
+                                        modifier = Modifier.fillMaxWidth().height(124.dp)
+                                            .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text("✕", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                }
+                                if (selected) {
+                                    Box(
+                                        modifier = Modifier
+                                            .align(Alignment.TopEnd)
+                                            .padding(5.dp)
+                                            .size(20.dp)
+                                            .clip(CircleShape)
+                                            .background(MaterialTheme.colorScheme.primary),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(Icons.Default.Check, null, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(12.dp))
+                                    }
+                                }
+                            }
+                            Text(
+                                text = if (isEnglish) wp.titleEn else wp.titleFa,
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.padding(horizontal = 4.dp, vertical = 6.dp)
+                            )
+                        }
+                    }
+                }
+
+                if (sh.builtInWallpaper != BuiltInWallpaper.NONE) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            if (isEnglish) "Live Ken Burns Motion" else "حرکت زنده و تنفسی روی تصویر",
+                            style = MaterialTheme.typography.bodySmall,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Switch(
+                            checked = sh.wallpaperKenBurns,
+                            onCheckedChange = { onUpdateProfile(activeProfile.copy(shader = sh.copy(wallpaperKenBurns = it))) }
+                        )
+                    }
+                    Text(
+                        if (isEnglish) "Wallpaper Visibility: ${(sh.wallpaperOpacity * 100).toInt()}%"
+                        else "وضوح تصویر پس‌زمینه: ${num((sh.wallpaperOpacity * 100).toInt())}٪",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    Slider(
+                        value = sh.wallpaperOpacity,
+                        onValueChange = { onUpdateProfile(activeProfile.copy(shader = sh.copy(wallpaperOpacity = it))) },
+                        valueRange = 0.28f..0.95f
+                    )
+                }
+            }
+        }
+    }
+
+    // 2c. Real Macro Surface Textures Gallery (4 PBR-style macro textures)
+    item(key = "appearance_textures_gallery") {
+        val mat = activeProfile.material
+        val num: (Int) -> String = { if (isEnglish) it.toString() else toPersianDigits(it.toString()) }
+        BayganSurface(modifier = Modifier.fillMaxWidth()) {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding((14 * density).dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Text(
+                    text = if (isEnglish) "Card Surface Textures (Macro)" else "تکسچر و بافت واقعی سطوح و کارت‌ها",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold
+                )
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    items(SurfaceTextureKind.entries, key = { "tex_${it.name}" }) { tex ->
+                        val selected = mat.surfaceTexture == tex
+                        val res = tex.drawableRes
+                        Column(
+                            modifier = Modifier
+                                .width(92.dp)
+                                .clip(RoundedCornerShape(14.dp))
+                                .border(
+                                    width = if (selected) 2.2.dp else 1.dp,
+                                    color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant.copy(0.55f),
+                                    shape = RoundedCornerShape(14.dp)
+                                )
+                                .clickable {
+                                    onUpdateProfile(activeProfile.copy(material = mat.copy(surfaceTexture = tex)))
+                                }
+                                .testTag("texture_${tex.name}"),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(64.dp)
+                                    .clip(RoundedCornerShape(topStart = 14.dp, topEnd = 14.dp))
+                                    .background(MaterialTheme.colorScheme.surfaceVariant)
+                            ) {
+                                if (res != null) {
+                                    val previewPainter = if (LocalInspectionMode.current) painterResource(res) else null
+                                    AsyncImage(
+                                        model = res,
+                                        contentDescription = if (isEnglish) tex.titleEn else tex.titleFa,
+                                        placeholder = previewPainter,
+                                        error = previewPainter,
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier.fillMaxWidth().height(64.dp)
+                                    )
+                                } else {
+                                    Box(
+                                        modifier = Modifier.fillMaxWidth().height(64.dp),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text("✕", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                }
+                                if (selected) {
+                                    Box(
+                                        modifier = Modifier
+                                            .align(Alignment.TopEnd)
+                                            .padding(4.dp)
+                                            .size(18.dp)
+                                            .clip(CircleShape)
+                                            .background(MaterialTheme.colorScheme.primary),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(Icons.Default.Check, null, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(11.dp))
+                                    }
+                                }
+                            }
+                            Text(
+                                text = if (isEnglish) tex.titleEn else tex.titleFa,
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.padding(horizontal = 4.dp, vertical = 5.dp)
+                            )
+                        }
+                    }
+                }
+                if (mat.surfaceTexture != SurfaceTextureKind.NONE) {
+                    Text(
+                        if (isEnglish) "Texture Depth: ${(mat.textureOpacity * 100).toInt()}%"
+                        else "شدت بافت روی کارت‌ها: ${num((mat.textureOpacity * 100).toInt())}٪",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    Slider(
+                        value = mat.textureOpacity,
+                        onValueChange = { onUpdateProfile(activeProfile.copy(material = mat.copy(textureOpacity = it))) },
+                        valueRange = 0.06f..0.44f
+                    )
+                }
+            }
+        }
+    }
+
+    // 2d. Quick Live Animated Shaders Strip (blends right on top of wallpapers!)
+    item(key = "appearance_live_shaders_strip") {
+        val quickShaders = listOf(
+            ShaderBackdropPreset.SYSTEM_CLEAN,
+            ShaderBackdropPreset.AURORA,
+            ShaderBackdropPreset.LIQUID_WAVES,
+            ShaderBackdropPreset.WATER_RIPPLE,
+            ShaderBackdropPreset.NEBULA,
+            ShaderBackdropPreset.HOLOGRAPHIC_SURFACE,
+            ShaderBackdropPreset.RETRO_SYNTHWAVE,
+            ShaderBackdropPreset.GALAXY,
+            ShaderBackdropPreset.PARTICLE_NETWORK,
+            ShaderBackdropPreset.DIGITAL_RAIN,
+            ShaderBackdropPreset.FIRE,
+            ShaderBackdropPreset.LIGHT_RAYS,
+            ShaderBackdropPreset.FLOATING_ORBS
+        )
+        BayganSurface(modifier = Modifier.fillMaxWidth()) {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding((14 * density).dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Text(
+                    text = if (isEnglish) "Live Animated Overlay Effects" else "افکت‌های متحرک پس‌زمینه (پیش‌نمایش زنده)",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold
+                )
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    items(quickShaders, key = { "app_sh_${it.name}" }) { shPreset ->
+                        AnimatedShaderChoiceCard(
+                            preset = shPreset,
+                            selected = activeProfile.shader.backdropPreset == shPreset,
+                            isEnglish = isEnglish,
+                            onClick = {
+                                onUpdateProfile(activeProfile.copy(shader = activeProfile.shader.copy(backdropPreset = shPreset)))
+                            },
+                            modifier = Modifier.width(126.dp)
+                        )
+                    }
                 }
             }
         }
@@ -466,28 +745,58 @@ private fun AppearanceLivePreviewCard(
                 }
             }
 
-            // Realistic mini Baygan screen preview
-            Column(
+            // Realistic mini Baygan screen preview (shows bundled wallpaper + shader glow + texture!)
+            Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(18.dp))
                     .background(backdropBrush)
                     .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(0.45f), RoundedCornerShape(18.dp))
-                    .padding(12.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                // Mini top header
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = if (isEnglish) "Baygan Archive" else "بایگان • کتابخانه",
-                        style = MaterialTheme.typography.labelLarge,
-                        color = textCol,
-                        fontWeight = FontWeight.Bold
+                val previewWpRes = spec.defaultWallpaper.drawableRes ?: activeProfile.shader.builtInWallpaper.drawableRes
+                if (previewWpRes != null) {
+                    val previewPainter = if (LocalInspectionMode.current) painterResource(previewWpRes) else null
+                    AsyncImage(
+                        model = previewWpRes,
+                        contentDescription = null,
+                        placeholder = previewPainter,
+                        error = previewPainter,
+                        contentScale = ContentScale.Crop,
+                        alpha = 0.72f,
+                        modifier = Modifier.matchParentSize()
                     )
+                }
+                if (spec.shaderBackdrop != ShaderBackdropPreset.SYSTEM_CLEAN) {
+                    AnimatedShaderPreviewTile(
+                        preset = spec.shaderBackdrop,
+                        isDark = isDark,
+                        primary = primary,
+                        secondary = secondary,
+                        tertiary = tertiary,
+                        modifier = Modifier
+                            .matchParentSize()
+                            .graphicsLayer { alpha = if (previewWpRes != null) 0.42f else 1f }
+                    )
+                }
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(bg.copy(alpha = if (previewWpRes != null) 0.28f else 0.18f))
+                        .padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    // Mini top header
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = if (isEnglish) "Baygan Archive" else "بایگان • کتابخانه",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = textCol,
+                            fontWeight = FontWeight.Bold
+                        )
                     Box(
                         modifier = Modifier
                             .clip(RoundedCornerShape(50.dp))
@@ -503,7 +812,7 @@ private fun AppearanceLivePreviewCard(
                     }
                 }
 
-                // Mini card inside preview
+                // Mini card inside preview (shows real macro texture too!)
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -511,10 +820,22 @@ private fun AppearanceLivePreviewCard(
                         .clip(RoundedCornerShape(corner))
                         .background(surface.copy(alpha = spec.glassOpacity.coerceIn(0.62f, 0.96f)))
                         .border(spec.borderWidthDp.coerceIn(0.8f, 1.8f).dp, cardBorderBrush, RoundedCornerShape(corner))
-                        .padding(12.dp)
                 ) {
+                    val texRes = spec.defaultTexture.drawableRes ?: activeProfile.material.surfaceTexture.drawableRes
+                    if (texRes != null) {
+                        val previewTexPainter = if (LocalInspectionMode.current) painterResource(texRes) else null
+                        AsyncImage(
+                            model = texRes,
+                            contentDescription = null,
+                            placeholder = previewTexPainter,
+                            error = previewTexPainter,
+                            contentScale = ContentScale.Crop,
+                            alpha = 0.22f,
+                            modifier = Modifier.matchParentSize()
+                        )
+                    }
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier.fillMaxWidth().padding(12.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -583,6 +904,7 @@ private fun AppearanceLivePreviewCard(
                         }
                     }
                 }
+            }
             }
 
             // Explicit Apply button
