@@ -78,7 +78,6 @@ import com.example.security.SecurityHelper
 import com.example.ui.components.AppLockScreen
 import com.example.ui.components.DynamicAppBackdrop
 import com.example.ui.components.SplashIntroOverlay
-import com.example.ui.screens.DesignStudioScreen
 import com.example.ui.screens.HomeScreen
 import com.example.ui.screens.LibraryScreen
 import com.example.ui.screens.MapScreen
@@ -109,9 +108,6 @@ object StatsRoute
 
 @Serializable
 object MapRoute
-
-@Serializable
-object DesignStudioRoute
 
 private data class NavTabItem(
     val title: String,
@@ -247,7 +243,11 @@ private fun BayganAppRoot(
                 snackbarHost = { SnackbarHost(snackbarHostState) },
                 topBar = {
                     TopAppBar(
-                        colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
+                        colors = TopAppBarDefaults.topAppBarColors(
+                            containerColor = Color.Transparent,
+                            titleContentColor = MaterialTheme.colorScheme.onBackground,
+                            actionIconContentColor = MaterialTheme.colorScheme.onBackground
+                        ),
                         title = {
                             Text(
                                 text = navItems[activeTab].title,
@@ -262,6 +262,7 @@ private fun BayganAppRoot(
                             items = navItems,
                             activeTab = activeTab,
                             variant = profile.components.navBarVariant,
+                            materialKind = profile.material.kind,
                             glassOpacity = profile.liquidGlass.opacity,
                             onSelect = selectTab
                         )
@@ -369,8 +370,7 @@ private fun BayganAppRoot(
                                 viewModel = viewModel,
                                 onOpenStats = { navController.navigate(StatsRoute) },
                                 onOpenMap = { navController.navigate(MapRoute) },
-                                onOpenSyncHub = { navController.navigate(SyncHubRoute) },
-                                onOpenDesignStudio = { navController.navigate(DesignStudioRoute) }
+                                onOpenSyncHub = { navController.navigate(SyncHubRoute) }
                             )
                         }
                     }
@@ -427,13 +427,6 @@ private fun BayganAppRoot(
                 onNavigateBack = { navController.popBackStack() }
             )
         }
-
-        composable<DesignStudioRoute> {
-            DesignStudioScreen(
-                viewModel = viewModel,
-                onNavigateBack = { navController.popBackStack() }
-            )
-        }
     }
 }
 
@@ -442,10 +435,28 @@ private fun StyledBottomBar(
     items: List<NavTabItem>,
     activeTab: Int,
     variant: NavBarVariant,
+    materialKind: com.example.engine.SurfaceMaterialKind,
     glassOpacity: Float,
     onSelect: (Int) -> Unit
 ) {
     val colors = MaterialTheme.colorScheme
+    val opticalBorder = when (materialKind) {
+        com.example.engine.SurfaceMaterialKind.GLASS_HQ_PRISM ->
+            Brush.linearGradient(listOf(Color.White.copy(0.90f), Color(0xFF22D3EE).copy(0.85f), Color(0xFFEC4899).copy(0.80f)))
+        com.example.engine.SurfaceMaterialKind.VITRO_SHADER ->
+            Brush.linearGradient(listOf(Color(0xFF38BDF8).copy(0.90f), Color(0xFF818CF8).copy(0.80f), Color(0xFFC084FC).copy(0.85f)))
+        com.example.engine.SurfaceMaterialKind.LIQUID_GL_LENS,
+        com.example.engine.SurfaceMaterialKind.CRYSTAL,
+        com.example.engine.SurfaceMaterialKind.ANDROID_LIQUID_OPTICS,
+        com.example.engine.SurfaceMaterialKind.LIQUID_GLASS ->
+            Brush.linearGradient(listOf(Color.White.copy(0.82f), colors.primary.copy(0.55f), colors.secondary.copy(0.45f)))
+        com.example.engine.SurfaceMaterialKind.TITANIUM ->
+            Brush.verticalGradient(listOf(Color.White.copy(0.45f), colors.outline.copy(0.65f)))
+        com.example.engine.SurfaceMaterialKind.NULL_MINIMAL ->
+            Brush.verticalGradient(listOf(colors.outlineVariant, colors.outlineVariant))
+        else ->
+            Brush.linearGradient(listOf(Color.White.copy(0.55f), colors.primary.copy(0.35f)))
+    }
     when (variant) {
         NavBarVariant.FLOATING_GLASS_PILL -> {
             Box(
@@ -458,13 +469,14 @@ private fun StyledBottomBar(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .shadow(10.dp, RoundedCornerShape(32.dp), ambientColor = colors.primary.copy(0.25f))
+                        .shadow(10.dp, RoundedCornerShape(32.dp), ambientColor = colors.primary.copy(0.28f))
                         .clip(RoundedCornerShape(32.dp))
-                        .background(colors.surface.copy(alpha = glassOpacity.coerceIn(0.65f, 0.94f)))
+                        .background(colors.surface.copy(alpha = glassOpacity.coerceIn(0.68f, 0.95f)))
                         .border(
-                            1.dp,
-                            Brush.linearGradient(listOf(Color.White.copy(0.55f), colors.primary.copy(0.35f))),
-                            RoundedCornerShape(32.dp)
+                            width = if (materialKind == com.example.engine.SurfaceMaterialKind.VITRO_SHADER ||
+                                materialKind == com.example.engine.SurfaceMaterialKind.GLASS_HQ_PRISM) 1.4.dp else 1.dp,
+                            brush = opticalBorder,
+                            shape = RoundedCornerShape(32.dp)
                         )
                         .padding(horizontal = 10.dp, vertical = 6.dp),
                     horizontalArrangement = Arrangement.SpaceEvenly,
@@ -543,7 +555,10 @@ private fun StyledBottomBar(
         }
 
         NavBarVariant.MINIMAL_FLAT -> {
-            NavigationBar(containerColor = colors.surface, tonalElevation = 0.dp) {
+            NavigationBar(
+                containerColor = colors.surface.copy(alpha = if (materialKind == com.example.engine.SurfaceMaterialKind.NULL_MINIMAL) 1f else 0.94f),
+                tonalElevation = 0.dp
+            ) {
                 items.forEachIndexed { idx, item ->
                     NavigationBarItem(
                         selected = activeTab == idx,

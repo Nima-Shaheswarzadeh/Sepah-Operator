@@ -16,9 +16,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 
 /**
- * Lightweight real hardware tilt reader (accelerometer/gravity) for gyroscope/motion-reactive
- * Liquid Glass specular highlights & parallax shader offsets.
- * Properly remaps axes via Display.rotation using LocalView.current.display?.rotation.
+ * Crash-safe hardware tilt sensor reader for subtle parallax & glass specular response.
+ * Guards Display.rotation reads against detached views.
  */
 @Composable
 fun rememberDeviceTilt(enabled: Boolean): State<Offset> {
@@ -31,7 +30,9 @@ fun rememberDeviceTilt(enabled: Boolean): State<Offset> {
             tilt.value = Offset.Zero
             return@DisposableEffect onDispose { }
         }
-        val sensorManager = context.getSystemService(Context.SENSOR_SERVICE) as? SensorManager
+        val sensorManager = runCatching {
+            context.getSystemService(Context.SENSOR_SERVICE) as? SensorManager
+        }.getOrNull()
         val sensor = sensorManager?.getDefaultSensor(Sensor.TYPE_GRAVITY)
             ?: sensorManager?.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
 
@@ -48,7 +49,7 @@ fun rememberDeviceTilt(enabled: Boolean): State<Offset> {
             override fun onSensorChanged(event: SensorEvent) {
                 val rawX = (event.values.getOrNull(0) ?: 0f) / 9.81f
                 val rawY = (event.values.getOrNull(1) ?: 0f) / 9.81f
-                val rotation = view.display?.rotation ?: Surface.ROTATION_0
+                val rotation = runCatching { view.display?.rotation }.getOrNull() ?: Surface.ROTATION_0
                 val (rx, ry) = when (rotation) {
                     Surface.ROTATION_90 -> -rawY to rawX
                     Surface.ROTATION_180 -> -rawX to -rawY
@@ -63,9 +64,11 @@ fun rememberDeviceTilt(enabled: Boolean): State<Offset> {
             override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
         }
 
-        sensorManager.registerListener(listener, sensor, SensorManager.SENSOR_DELAY_UI)
+        runCatching {
+            sensorManager.registerListener(listener, sensor, SensorManager.SENSOR_DELAY_UI)
+        }
         onDispose {
-            sensorManager.unregisterListener(listener)
+            runCatching { sensorManager.unregisterListener(listener) }
         }
     }
 

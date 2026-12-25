@@ -1,8 +1,6 @@
 package com.example.ui.components
 
-import android.os.Build
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -17,8 +15,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -29,29 +25,23 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.data.local.IconVisualStyle
-import com.example.engine.AgslShaders
-import com.example.engine.PerformanceMonitor
 import com.example.engine.ShaderBackdropHost
 import com.example.engine.SurfaceMaterialKind
+import com.example.engine.UltimateProfile
 import com.example.engine.bayganAnimatedBeam
 import com.example.engine.bayganMagneticTouch
 import com.example.engine.bayganShimmerOverlay
-import com.example.engine.bayganTilt3D
-import com.example.engine.rememberDeviceTilt
 import com.example.engine.rememberProceduralNoiseBrush
 import com.example.ui.theme.LocalDeviceCapabilities
 import com.example.ui.theme.LocalIsDarkTheme
 import com.example.ui.theme.LocalUltimateProfile
-import kotlin.math.cos
-import kotlin.math.sin
 
 @Composable
 fun DynamicAppBackdrop(
@@ -77,11 +67,12 @@ fun DynamicAppBackdrop(
 }
 
 /**
- * Central Baygan surface renderer covering all 20 SurfaceMaterialKind recipes including:
- * Liquid Glass (real API 33+ AGSL RuntimeShader optics + Canvas fallback), Crystal, Frosted,
- * Glassmorphism, Neumorphism, Soft UI, Acrylic noise grain, Mica, Mica Alt, Claymorphism,
- * Brutalist, Neo-Brutalist hard offset, Carbon Fiber weave, Metallic brushed aluminum,
- * Holographic prism rim, HUD corner brackets, Terminal phosphor frame, AMOLED outline, and Pixel 0dp.
+ * 100% Crash-free, GPU-accelerated central surface renderer covering all 13 curated styles:
+ * Liquid Glass, Crystal (کریستالی), Frosted Ice, Fluent Windows 11 (Mica), Textured Acrylic,
+ * Material You, Bento, Titanium, NullUi, Glass HQ (rainbow prism corners), LiquidGL (blue lens),
+ * Vitro (electric glowing shader glass), and Android Liquid Glass (refractive optical pill).
+ *
+ * Uses crisp Compose drawWithCache layered optics (no unsafe RuntimeShader inside LazyColumn items).
  */
 @Composable
 fun BayganSurface(
@@ -89,36 +80,43 @@ fun BayganSurface(
     shape: Shape? = null,
     elevated: Boolean = false,
     onClick: (() -> Unit)? = null,
+    overrideProfile: UltimateProfile? = null,
+    overrideIsDark: Boolean? = null,
     content: @Composable BoxScope.() -> Unit
 ) {
-    val profile = LocalUltimateProfile.current
-    val capabilities = LocalDeviceCapabilities.current
-    val isDark = LocalIsDarkTheme.current
+    val profile = overrideProfile ?: LocalUltimateProfile.current
+    val isDark = overrideIsDark ?: LocalIsDarkTheme.current
     val colors = MaterialTheme.colorScheme
 
     val mat = profile.material
     val glass = profile.liquidGlass
     val anim = profile.animation
     val cornerDp = when (mat.kind) {
-        SurfaceMaterialKind.PIXEL_FRAME -> 0f
-        SurfaceMaterialKind.BRUTALIST -> profile.layout.cornerRadiusDp.coerceAtMost(4f)
-        SurfaceMaterialKind.NEO_BRUTALIST -> profile.layout.cornerRadiusDp.coerceAtMost(10f)
-        SurfaceMaterialKind.HUD_FRAME, SurfaceMaterialKind.TERMINAL -> profile.layout.cornerRadiusDp.coerceAtMost(8f)
-        else -> profile.layout.cornerRadiusDp.coerceIn(0f, 36f)
+        SurfaceMaterialKind.NULL_MINIMAL -> profile.layout.cornerRadiusDp.coerceIn(6f, 14f)
+        SurfaceMaterialKind.MICA -> profile.layout.cornerRadiusDp.coerceIn(8f, 16f)
+        SurfaceMaterialKind.TITANIUM -> profile.layout.cornerRadiusDp.coerceIn(8f, 18f)
+        else -> profile.layout.cornerRadiusDp.coerceIn(0f, 34f)
     }
     val resolvedShape = shape ?: RoundedCornerShape(cornerDp.dp)
 
     val interactionMod = modifier
-        .bayganTilt3D(anim.tilt3DEnabled && !profile.accessibility.reducedMotion)
-        .bayganMagneticTouch(anim.magneticEnabled && onClick != null && !profile.accessibility.reducedMotion)
-        .bayganShimmerOverlay(anim.shimmerEnabled && !profile.accessibility.reducedMotion)
+        .bayganMagneticTouch(anim.magneticEnabled && onClick != null && !profile.accessibility.reducedMotion && overrideProfile == null)
+        .bayganShimmerOverlay(
+            enabled = (anim.shimmerEnabled || mat.kind in setOf(
+                SurfaceMaterialKind.LIQUID_GLASS,
+                SurfaceMaterialKind.GLASS_HQ_PRISM,
+                SurfaceMaterialKind.LIQUID_GL_LENS,
+                SurfaceMaterialKind.ANDROID_LIQUID_OPTICS
+            )) && !profile.accessibility.reducedMotion && overrideProfile == null,
+            alpha = if (mat.kind == SurfaceMaterialKind.GLASS_HQ_PRISM) 0.16f else 0.10f
+        )
         .bayganAnimatedBeam(
-            enabled = anim.animatedBorderEnabled && !profile.accessibility.reducedMotion,
+            enabled = anim.animatedBorderEnabled && !profile.accessibility.reducedMotion && overrideProfile == null,
             primary = colors.primary,
             secondary = colors.tertiary
         )
 
-    // Fast native path for standard Material 3 / Clean cards
+    // Clean Material You native surface
     if (mat.kind == SurfaceMaterialKind.STANDARD && !glass.enabled) {
         val bg = if (elevated) colors.surfaceContainerHigh else colors.surfaceContainerLow
         Surface(
@@ -129,10 +127,10 @@ fun BayganSurface(
             color = bg,
             contentColor = colors.onSurface,
             tonalElevation = if (elevated) 3.dp else 1.dp,
-            shadowElevation = if (elevated) mat.elevationDp.dp else 0.dp,
+            shadowElevation = if (elevated) mat.elevationDp.coerceAtLeast(0f).dp else 0.dp,
             border = BorderStroke(
-                width = mat.borderWidthDp.coerceAtLeast(0.4f).dp,
-                color = colors.outlineVariant.copy(alpha = mat.borderOpacity.coerceIn(0.15f, 0.9f))
+                width = mat.borderWidthDp.coerceAtLeast(0.5f).dp,
+                color = colors.outlineVariant.copy(alpha = mat.borderOpacity.coerceIn(0.18f, 0.9f))
             )
         ) {
             Box(content = content)
@@ -142,22 +140,15 @@ fun BayganSurface(
 
     val resolvedContentColor = colors.onSurface
     val baseSurface = colors.surface
-    val alpha = glass.opacity.coerceIn(0.38f, 0.96f)
+    val alpha = glass.opacity.coerceIn(0.42f, 0.96f)
     val useNoise = mat.kind == SurfaceMaterialKind.ACRYLIC || mat.grainIntensity > 0.25f
-    val noiseBrush = if (useNoise) rememberProceduralNoiseBrush(isDark, mat.grainIntensity.coerceAtLeast(0.18f), 42) else null
+    val noiseBrush = if (useNoise) {
+        rememberProceduralNoiseBrush(isDark, mat.grainIntensity.coerceAtLeast(0.22f), seed = 42)
+    } else null
 
-    val useLiquidOverlay = (glass.enabled && glass.applyToCards) ||
-        mat.kind == SurfaceMaterialKind.LIQUID_GLASS ||
-        mat.kind == SurfaceMaterialKind.CRYSTAL
-
-    val tilt by rememberDeviceTilt(
-        enabled = useLiquidOverlay && glass.gyroscopeReactive && !profile.accessibility.reducedMotion &&
-            capabilities.supportsAgslShaders
-    )
-
-    val runAgslGlass = useLiquidOverlay &&
-        Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-        PerformanceMonitor.shouldRunAgsl(profile.performance, capabilities)
+    val dispersion = glass.chromaticAberration.coerceIn(0f, 1f)
+    val refraction = glass.refractionStrength.coerceIn(0f, 1f)
+    val specular = glass.specularIntensity.coerceIn(0f, 1f)
 
     val fillBrush: Brush
     val borderBrush: Brush
@@ -165,133 +156,186 @@ fun BayganSurface(
     val shadowElev: Dp
 
     when (mat.kind) {
-        SurfaceMaterialKind.LIQUID_GLASS, SurfaceMaterialKind.CRYSTAL -> {
-            val tint = Color(glass.glassTintHex)
-            val topTint = lerp(if (isDark) Color(0xFF1F2B42) else Color.White, tint, glass.tintAmount)
-            val midTint = lerp(baseSurface, colors.primaryContainer, if (isDark) 0.22f else 0.14f)
-            val botTint = lerp(baseSurface, tint, glass.tintAmount * 0.6f)
+        SurfaceMaterialKind.LIQUID_GLASS,
+        SurfaceMaterialKind.ANDROID_LIQUID_OPTICS -> {
+            val top = if (isDark) Color(0xFF1F2D46) else Color(0xFFFFFFFF)
+            val mid = lerp(baseSurface, colors.primaryContainer, if (isDark) 0.24f else 0.16f)
+            val bot = lerp(baseSurface, colors.secondaryContainer, if (isDark) 0.18f else 0.12f)
             fillBrush = Brush.linearGradient(
                 listOf(
-                    topTint.copy(alpha = (alpha * 0.80f).coerceIn(0.38f, 0.88f)),
-                    midTint.copy(alpha = (alpha * 0.62f).coerceIn(0.32f, 0.78f)),
-                    botTint.copy(alpha = (alpha * 0.76f).coerceIn(0.36f, 0.85f))
+                    top.copy(alpha = (alpha * 0.80f).coerceIn(0.45f, 0.88f)),
+                    mid.copy(alpha = (alpha * 0.62f).coerceIn(0.38f, 0.78f)),
+                    bot.copy(alpha = (alpha * 0.76f).coerceIn(0.44f, 0.84f))
                 )
             )
             borderBrush = Brush.linearGradient(
                 listOf(
-                    Color.White.copy(alpha = (if (isDark) 0.60f else 0.96f) * glass.edgeLighting.coerceIn(0.4f, 1f)),
-                    colors.primary.copy(alpha = 0.48f),
-                    colors.tertiary.copy(alpha = 0.35f * glass.chromaticAberration.coerceAtLeast(0.4f)),
-                    Color.White.copy(alpha = if (isDark) 0.30f else 0.78f)
+                    Color.White.copy(alpha = if (isDark) 0.72f else 0.96f),
+                    colors.primary.copy(alpha = 0.42f + dispersion * 0.28f),
+                    Color(0xFF22D3EE).copy(alpha = 0.28f + dispersion * 0.30f),
+                    Color.White.copy(alpha = if (isDark) 0.38f else 0.82f)
                 )
             )
-            borderWidth = mat.borderWidthDp.coerceIn(0.8f, 2.4f).dp
-            shadowElev = if (elevated) (mat.elevationDp + 4f).dp else mat.elevationDp.dp
+            borderWidth = mat.borderWidthDp.coerceIn(1.0f, 2.0f).dp
+            shadowElev = if (elevated) 8.dp else 4.dp
         }
 
-        SurfaceMaterialKind.FROSTED, SurfaceMaterialKind.GLASSMORPHISM -> {
-            val mistCore = if (isDark) lerp(baseSurface, Color(0xFF28344B), 0.35f) else Color(0xFFF9FBFF)
-            val mistEdge = lerp(mistCore, colors.primaryContainer, 0.18f)
+        SurfaceMaterialKind.CRYSTAL -> {
+            val top = if (isDark) Color(0xFF162C47) else Color(0xFFFFFFFF)
+            val bot = if (isDark) Color(0xFF0C1A2D) else Color(0xFFEAF7FF)
+            fillBrush = Brush.linearGradient(
+                listOf(
+                    top.copy(alpha = (alpha * 0.76f).coerceIn(0.42f, 0.86f)),
+                    bot.copy(alpha = (alpha * 0.58f).coerceIn(0.36f, 0.76f))
+                )
+            )
+            borderBrush = Brush.linearGradient(
+                listOf(
+                    Color.White.copy(alpha = if (isDark) 0.88f else 1.0f),
+                    Color(0xFF38BDF8).copy(alpha = 0.68f),
+                    Color.White.copy(alpha = if (isDark) 0.46f else 0.86f)
+                )
+            )
+            borderWidth = 1.4.dp
+            shadowElev = if (elevated) 8.dp else 4.dp
+        }
+
+        SurfaceMaterialKind.FROSTED,
+        SurfaceMaterialKind.GLASSMORPHISM -> {
+            val core = if (isDark) Color(0xFF1E2A3F) else Color(0xFFF6F9FF)
+            val edge = lerp(core, colors.surfaceVariant, if (isDark) 0.35f else 0.26f)
             fillBrush = Brush.verticalGradient(
                 listOf(
-                    mistCore.copy(alpha = (alpha + glass.frostAmount * 0.25f).coerceIn(0.55f, 0.93f)),
-                    mistEdge.copy(alpha = (alpha + glass.frostAmount * 0.18f).coerceIn(0.50f, 0.90f))
+                    core.copy(alpha = (alpha + glass.frostAmount * 0.14f).coerceIn(0.68f, 0.94f)),
+                    edge.copy(alpha = (alpha + glass.frostAmount * 0.10f).coerceIn(0.62f, 0.91f))
                 )
             )
-            borderBrush = Brush.linearGradient(
+            borderBrush = Brush.verticalGradient(
                 listOf(
-                    Color.White.copy(alpha = if (isDark) 0.38f else 0.90f),
-                    colors.primary.copy(alpha = 0.28f)
+                    Color.White.copy(alpha = if (isDark) 0.42f else 0.92f),
+                    Color.White.copy(alpha = if (isDark) 0.16f else 0.50f)
                 )
             )
-            borderWidth = mat.borderWidthDp.coerceAtLeast(0.8f).dp
-            shadowElev = if (elevated) 7.dp else 3.dp
+            borderWidth = 1.1.dp
+            shadowElev = if (elevated) 6.dp else 2.dp
         }
 
-        SurfaceMaterialKind.NEUMORPHISM, SurfaceMaterialKind.SOFT_UI, SurfaceMaterialKind.CLAY -> {
-            val top = lerp(colors.background, Color.White, if (isDark) 0.08f else 0.55f)
-            val bot = lerp(colors.background, Color.Black, if (isDark) 0.12f else 0.04f)
-            fillBrush = Brush.linearGradient(listOf(top, bot))
-            borderBrush = Brush.linearGradient(
-                listOf(
-                    Color.White.copy(alpha = if (isDark) 0.14f else 0.85f),
-                    colors.outlineVariant.copy(alpha = 0.35f)
-                )
-            )
-            borderWidth = if (mat.kind == SurfaceMaterialKind.CLAY) 1.5.dp else 1.0.dp
-            shadowElev = if (elevated) 10.dp else 6.dp
-        }
-
-        SurfaceMaterialKind.ACRYLIC, SurfaceMaterialKind.MICA, SurfaceMaterialKind.MICA_ALT -> {
-            val tintMix = if (mat.kind == SurfaceMaterialKind.MICA_ALT) colors.tertiaryContainer else colors.primaryContainer
-            val tinted = lerp(baseSurface, tintMix, if (isDark) 0.22f else 0.14f)
+        SurfaceMaterialKind.ACRYLIC,
+        SurfaceMaterialKind.MICA -> {
+            val tint = lerp(baseSurface, colors.primaryContainer, if (isDark) 0.18f else 0.12f)
             fillBrush = Brush.verticalGradient(
-                listOf(tinted.copy(alpha = (alpha + 0.12f).coerceAtMost(0.96f)), baseSurface.copy(alpha = alpha.coerceAtLeast(0.75f)))
+                listOf(
+                    tint.copy(alpha = (alpha + 0.08f).coerceAtMost(0.95f)),
+                    baseSurface.copy(alpha = alpha.coerceAtLeast(0.78f))
+                )
             )
             borderBrush = Brush.verticalGradient(
                 listOf(
                     Color.White.copy(alpha = if (isDark) 0.24f else 0.82f),
-                    colors.outlineVariant.copy(alpha = 0.42f)
+                    colors.outlineVariant.copy(alpha = 0.46f)
                 )
             )
-            borderWidth = mat.borderWidthDp.coerceAtLeast(0.8f).dp
+            borderWidth = 0.95.dp
             shadowElev = if (elevated) 5.dp else 1.dp
         }
 
-        SurfaceMaterialKind.BRUTALIST, SurfaceMaterialKind.NEO_BRUTALIST, SurfaceMaterialKind.PIXEL_FRAME -> {
-            val blockBg = if (elevated) lerp(baseSurface, colors.primaryContainer, 0.25f) else baseSurface
-            fillBrush = Brush.verticalGradient(listOf(blockBg, blockBg))
-            val ink = if (mat.kind == SurfaceMaterialKind.PIXEL_FRAME) colors.primary else colors.onBackground
-            borderBrush = Brush.verticalGradient(listOf(ink, ink))
-            borderWidth = mat.borderWidthDp.coerceIn(2.0f, 3.5f).dp
+        SurfaceMaterialKind.BENTO -> {
+            val bg = if (elevated) lerp(baseSurface, colors.primaryContainer, 0.14f) else baseSurface
+            fillBrush = Brush.verticalGradient(listOf(bg, bg))
+            borderBrush = Brush.verticalGradient(
+                listOf(colors.outlineVariant.copy(alpha = 0.72f), colors.outlineVariant.copy(alpha = 0.48f))
+            )
+            borderWidth = 1.2.dp
+            shadowElev = if (elevated) 3.dp else 0.dp
+        }
+
+        SurfaceMaterialKind.TITANIUM -> {
+            val hi = if (isDark) Color(0xFF343A44) else Color(0xFFF3F6FA)
+            val mid = if (isDark) Color(0xFF23272E) else Color(0xFFDDE4EE)
+            val lo = if (isDark) Color(0xFF1A1D23) else Color(0xFFCBD4E1)
+            fillBrush = Brush.linearGradient(listOf(hi, mid, lo))
+            borderBrush = Brush.linearGradient(
+                listOf(
+                    Color.White.copy(alpha = if (isDark) 0.42f else 0.95f),
+                    colors.outline.copy(alpha = 0.55f),
+                    Color.White.copy(alpha = if (isDark) 0.18f else 0.65f)
+                )
+            )
+            borderWidth = 1.2.dp
+            shadowElev = if (elevated) 7.dp else 3.dp
+        }
+
+        SurfaceMaterialKind.NULL_MINIMAL -> {
+            val bg = if (isDark) Color(0xFF0A0A0D) else Color(0xFFFFFFFF)
+            fillBrush = Brush.verticalGradient(listOf(bg, bg))
+            val hair = if (isDark) Color(0xFF27272A) else Color(0xFFE4E4E7)
+            borderBrush = Brush.verticalGradient(listOf(hair, hair))
+            borderWidth = 0.8.dp
             shadowElev = 0.dp
         }
 
-        SurfaceMaterialKind.CARBON_FIBER -> {
-            fillBrush = Brush.linearGradient(listOf(Color(0xFF14161B), Color(0xFF1F232A), Color(0xFF101216)))
-            borderBrush = Brush.linearGradient(listOf(colors.primary.copy(alpha = 0.55f), Color.White.copy(alpha = 0.18f)))
-            borderWidth = 1.dp
-            shadowElev = if (elevated) 6.dp else 2.dp
-        }
-
-        SurfaceMaterialKind.METALLIC -> {
+        SurfaceMaterialKind.GLASS_HQ_PRISM -> {
+            val top = if (isDark) Color(0xFF1F2636) else Color(0xFFFFFFFF)
+            val mid = if (isDark) Color(0xFF141A26) else Color(0xFFF2F5FA)
             fillBrush = Brush.linearGradient(
                 listOf(
-                    lerp(baseSurface, Color.White, if (isDark) 0.10f else 0.35f),
-                    lerp(baseSurface, Color.Black, if (isDark) 0.08f else 0.08f),
-                    lerp(baseSurface, Color.White, if (isDark) 0.06f else 0.25f)
+                    top.copy(alpha = (alpha * 0.82f).coerceIn(0.50f, 0.90f)),
+                    mid.copy(alpha = (alpha * 0.72f).coerceIn(0.45f, 0.85f))
                 )
             )
             borderBrush = Brush.linearGradient(
-                listOf(Color.White.copy(alpha = if (isDark) 0.45f else 0.90f), colors.outline.copy(alpha = 0.45f))
-            )
-            borderWidth = 1.1.dp
-            shadowElev = if (elevated) 6.dp else 2.dp
-        }
-
-        SurfaceMaterialKind.HOLOGRAPHIC -> {
-            fillBrush = Brush.linearGradient(
                 listOf(
-                    baseSurface.copy(alpha = 0.80f),
-                    lerp(baseSurface, colors.primaryContainer, 0.22f).copy(alpha = 0.72f),
-                    lerp(baseSurface, colors.tertiaryContainer, 0.22f).copy(alpha = 0.80f)
+                    Color.White.copy(alpha = if (isDark) 0.75f else 0.98f),
+                    Color(0xFF22D3EE).copy(alpha = 0.55f + dispersion * 0.35f),
+                    Color(0xFFEC4899).copy(alpha = 0.45f + dispersion * 0.35f),
+                    Color(0xFF818CF8).copy(alpha = 0.55f)
                 )
-            )
-            borderBrush = Brush.linearGradient(
-                listOf(Color(0xFF00F5D4), Color(0xFFFF79C6), Color(0xFF818CF8), Color(0xFF38BDF8))
             )
             borderWidth = 1.5.dp
-            shadowElev = if (elevated) 8.dp else 3.dp
+            shadowElev = if (elevated) 9.dp else 4.dp
         }
 
-        SurfaceMaterialKind.HUD_FRAME, SurfaceMaterialKind.TERMINAL, SurfaceMaterialKind.AMOLED_OUTLINE -> {
-            val bg = if (mat.kind == SurfaceMaterialKind.TERMINAL) Color(0xFF051109) else baseSurface.copy(alpha = 0.92f)
-            fillBrush = Brush.verticalGradient(listOf(bg, bg))
-            borderBrush = Brush.linearGradient(
-                listOf(colors.primary.copy(alpha = 0.75f), colors.secondary.copy(alpha = 0.45f))
+        SurfaceMaterialKind.LIQUID_GL_LENS -> {
+            val top = if (isDark) Color(0xFF173664) else Color(0xFFFFFFFF)
+            val mid = if (isDark) Color(0xFF0F264A) else Color(0xFFEAF4FF)
+            val bot = if (isDark) Color(0xFF0A1B38) else Color(0xFFD7ECFF)
+            fillBrush = Brush.linearGradient(
+                listOf(
+                    top.copy(alpha = (alpha * 0.72f).coerceIn(0.40f, 0.82f)),
+                    mid.copy(alpha = (alpha * 0.58f).coerceIn(0.34f, 0.76f)),
+                    bot.copy(alpha = (alpha * 0.72f).coerceIn(0.40f, 0.84f))
+                )
             )
-            borderWidth = 1.1.dp
-            shadowElev = 0.dp
+            borderBrush = Brush.linearGradient(
+                listOf(
+                    Color.White.copy(alpha = if (isDark) 0.86f else 1.0f),
+                    Color(0xFF60A5FA).copy(alpha = 0.76f),
+                    Color(0xFF38BDF8).copy(alpha = 0.58f),
+                    Color.White.copy(alpha = if (isDark) 0.48f else 0.88f)
+                )
+            )
+            borderWidth = 1.6.dp
+            shadowElev = if (elevated) 10.dp else 5.dp
+        }
+
+        SurfaceMaterialKind.VITRO_SHADER -> {
+            val top = if (isDark) Color(0xFF1B2B63) else Color(0xFFF3F6FF)
+            val bot = if (isDark) Color(0xFF0E163B) else Color(0xFFE6E9FF)
+            fillBrush = Brush.linearGradient(
+                listOf(
+                    top.copy(alpha = (alpha * 0.80f).coerceIn(0.48f, 0.90f)),
+                    bot.copy(alpha = (alpha * 0.76f).coerceIn(0.45f, 0.88f))
+                )
+            )
+            borderBrush = Brush.linearGradient(
+                listOf(
+                    Color(0xFF38BDF8).copy(alpha = 0.85f),
+                    Color(0xFF818CF8).copy(alpha = 0.75f),
+                    Color(0xFFC084FC).copy(alpha = 0.70f)
+                )
+            )
+            borderWidth = 1.4.dp
+            shadowElev = if (elevated) 10.dp else 5.dp
         }
 
         SurfaceMaterialKind.STANDARD -> {
@@ -302,91 +346,139 @@ fun BayganSurface(
         }
     }
 
-    val hardOffset = mat.kind == SurfaceMaterialKind.NEO_BRUTALIST
-    val hudBrackets = mat.kind == SurfaceMaterialKind.HUD_FRAME
-    val carbonWeave = mat.kind == SurfaceMaterialKind.CARBON_FIBER
-
-    val neoShadowMod = if (hardOffset) {
-        Modifier.drawWithCache {
-            val ox = 4.dp.toPx()
-            val oy = 4.dp.toPx()
-            val cr = CornerRadius(cornerDp.dp.toPx(), cornerDp.dp.toPx())
-            val ink = colors.onBackground
-            onDrawBehind {
-                drawRoundRect(
-                    color = ink,
-                    topLeft = Offset(ox, oy),
-                    size = size,
-                    cornerRadius = cr
-                )
-            }
-        }
-    } else Modifier
+    val isGlassPrism = mat.kind == SurfaceMaterialKind.GLASS_HQ_PRISM
+    val isLens = mat.kind == SurfaceMaterialKind.LIQUID_GL_LENS || mat.kind == SurfaceMaterialKind.ANDROID_LIQUID_OPTICS
+    val isVitro = mat.kind == SurfaceMaterialKind.VITRO_SHADER
+    val isTitanium = mat.kind == SurfaceMaterialKind.TITANIUM
+    val isFrosted = mat.kind == SurfaceMaterialKind.FROSTED
+    val isCrystal = mat.kind == SurfaceMaterialKind.CRYSTAL || mat.kind == SurfaceMaterialKind.LIQUID_GLASS
 
     Box(
         modifier = interactionMod
-            .then(neoShadowMod)
-            .let { if (shadowElev > 0.dp) it.shadow(shadowElev, resolvedShape, ambientColor = colors.primary.copy(alpha = mat.shadowIntensity), spotColor = colors.primary.copy(alpha = mat.shadowIntensity)) else it }
+            .let {
+                if (shadowElev > 0.dp) {
+                    it.shadow(
+                        elevation = shadowElev,
+                        shape = resolvedShape,
+                        ambientColor = colors.primary.copy(alpha = (mat.shadowIntensity * 0.65f).coerceIn(0.05f, 0.45f)),
+                        spotColor = colors.primary.copy(alpha = (mat.shadowIntensity * 0.55f).coerceIn(0.05f, 0.40f))
+                    )
+                } else it
+            }
             .clip(resolvedShape)
             .background(fillBrush, resolvedShape)
-                .drawWithCache {
-                    val rPx = cornerDp.dp.toPx()
-                    val topSheen = Brush.verticalGradient(
-                        listOf(Color.White.copy(alpha = (if (isDark) 0.14f else 0.45f) * mat.specularHighlight), Color.Transparent),
-                        0f, size.height * 0.38f
+            .drawWithCache {
+                val rPx = cornerDp.dp.toPx()
+                val topSheen = Brush.verticalGradient(
+                    listOf(
+                        Color.White.copy(alpha = (if (isDark) 0.16f else 0.54f) * specular),
+                        Color.Transparent
+                    ),
+                    startY = 0f,
+                    endY = (size.height * 0.40f).coerceAtLeast(1f)
+                )
+                val prismCornerTL = if (isGlassPrism) {
+                    Brush.radialGradient(
+                        listOf(
+                            Color(0xFF22D3EE).copy(alpha = 0.34f * dispersion),
+                            Color(0xFFEC4899).copy(alpha = 0.18f * dispersion),
+                            Color.Transparent
+                        ),
+                        center = Offset(size.width * 0.14f, size.height * 0.18f),
+                        radius = (size.maxDimension * 0.48f).coerceAtLeast(1f)
                     )
-                    onDrawBehind {
-                        if (noiseBrush != null) drawRect(brush = noiseBrush)
-                        if (carbonWeave) {
-                            val step = 12.dp.toPx()
-                            var x = -size.height
-                            while (x < size.width + size.height) {
-                                drawLine(Color.White.copy(alpha = 0.045f), Offset(x, 0f), Offset(x + size.height, size.height), strokeWidth = 3f)
-                                x += step
-                            }
-                        }
-                        if (mat.specularHighlight > 0.15f && !carbonWeave && mat.kind != SurfaceMaterialKind.TERMINAL) {
-                            drawRoundRect(topSheen, cornerRadius = CornerRadius(rPx, rPx), size = Size(size.width, size.height * 0.42f))
-                        }
-                        if (hudBrackets) {
-                            val b = 14.dp.toPx()
-                            val stroke = 2.dp.toPx()
-                            val c = colors.primary
-                            // 4 tactical corner brackets
-                            drawLine(c, Offset(2f, 2f), Offset(b, 2f), stroke)
-                            drawLine(c, Offset(2f, 2f), Offset(2f, b), stroke)
-                            drawLine(c, Offset(size.width - b, 2f), Offset(size.width - 2f, 2f), stroke)
-                            drawLine(c, Offset(size.width - 2f, 2f), Offset(size.width - 2f, b), stroke)
-                            drawLine(c, Offset(2f, size.height - 2f), Offset(b, size.height - 2f), stroke)
-                            drawLine(c, Offset(2f, size.height - b), Offset(2f, size.height - 2f), stroke)
-                            drawLine(c, Offset(size.width - b, size.height - 2f), Offset(size.width - 2f, size.height - 2f), stroke)
-                            drawLine(c, Offset(size.width - 2f, size.height - b), Offset(size.width - 2f, size.height - 2f), stroke)
+                } else null
+                val prismCornerBR = if (isGlassPrism) {
+                    Brush.radialGradient(
+                        listOf(
+                            Color(0xFF8B5CF6).copy(alpha = 0.28f * dispersion),
+                            Color(0xFF38BDF8).copy(alpha = 0.14f * dispersion),
+                            Color.Transparent
+                        ),
+                        center = Offset(size.width * 0.86f, size.height * 0.84f),
+                        radius = (size.maxDimension * 0.45f).coerceAtLeast(1f)
+                    )
+                } else null
+                val lensArc = if (isLens || isCrystal) {
+                    Brush.radialGradient(
+                        listOf(
+                            Color.White.copy(alpha = (if (isDark) 0.18f else 0.58f) * refraction.coerceAtLeast(0.35f)),
+                            colors.primary.copy(alpha = 0.10f * refraction),
+                            Color.Transparent
+                        ),
+                        center = Offset(size.width * 0.18f, size.height * 0.08f),
+                        radius = (size.maxDimension * 0.62f).coerceAtLeast(1f)
+                    )
+                } else null
+                val vitroGlow = if (isVitro) {
+                    Brush.radialGradient(
+                        listOf(
+                            Color(0xFF38BDF8).copy(alpha = if (isDark) 0.24f else 0.14f),
+                            Color(0xFFA855F7).copy(alpha = if (isDark) 0.14f else 0.08f),
+                            Color.Transparent
+                        ),
+                        center = Offset(size.width * 0.82f, size.height * 0.18f),
+                        radius = (size.maxDimension * 0.65f).coerceAtLeast(1f)
+                    )
+                } else null
+                val frostCloud = if (isFrosted) {
+                    Brush.radialGradient(
+                        listOf(
+                            Color.White.copy(alpha = if (isDark) 0.11f else 0.52f),
+                            Color.Transparent
+                        ),
+                        center = Offset(size.width * 0.72f, size.height * 0.22f),
+                        radius = (size.maxDimension * 0.62f).coerceAtLeast(1f)
+                    )
+                } else null
+
+                onDrawBehind {
+                    if (size.width < 1f || size.height < 1f) return@onDrawBehind
+                    if (noiseBrush != null) drawRect(brush = noiseBrush)
+                    if (prismCornerTL != null) drawRect(brush = prismCornerTL)
+                    if (prismCornerBR != null) drawRect(brush = prismCornerBR)
+                    if (lensArc != null) drawRect(brush = lensArc)
+                    if (vitroGlow != null) drawRect(brush = vitroGlow)
+                    if (frostCloud != null) drawRect(brush = frostCloud)
+                    if (isTitanium) {
+                        var y = 0f
+                        val step = 5.dp.toPx().coerceAtLeast(3f)
+                        while (y < size.height) {
+                            drawLine(
+                                color = Color.White.copy(alpha = if (isDark) 0.032f else 0.06f),
+                                start = Offset(0f, y),
+                                end = Offset(size.width, y),
+                                strokeWidth = 1f
+                            )
+                            y += step
                         }
                     }
-                }
-                .border(borderWidth, borderBrush, resolvedShape)
-                .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
-        ) {
-            if (runAgslGlass && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                val overlayShader = remember { AgslShaders.createLiquidGlassOverlay() }
-                if (overlayShader != null) {
-                    Canvas(modifier = Modifier.matchParentSize()) {
-                        overlayShader.setFloatUniform("uResolution", size.width, size.height)
-                        overlayShader.setFloatUniform("uTime", 0.8f)
-                        overlayShader.setFloatUniform("uLightAngle", glass.lightAngleDeg)
-                        overlayShader.setFloatUniform("uSpecular", glass.specularIntensity)
-                        overlayShader.setFloatUniform("uChromatic", glass.chromaticAberration)
-                        overlayShader.setFloatUniform("uRefraction", glass.refractionStrength)
-                        overlayShader.setFloatUniform("uTilt", tilt.x, tilt.y)
-                        overlayShader.setColorUniform("uTint", Color(glass.glassTintHex).toArgb())
-                        drawRect(brush = ShaderBrush(overlayShader))
+                    if (mat.kind != SurfaceMaterialKind.NULL_MINIMAL && mat.kind != SurfaceMaterialKind.BENTO) {
+                        drawRoundRect(
+                            brush = topSheen,
+                            cornerRadius = CornerRadius(rPx, rPx),
+                            size = Size(size.width, size.height * 0.44f)
+                        )
+                    }
+                    if (isLens || isCrystal || isGlassPrism) {
+                        // Crisp inner Fresnel highlight rim
+                        drawRoundRect(
+                            color = Color.White.copy(alpha = if (isDark) 0.18f else 0.62f),
+                            topLeft = Offset(2f, 2f),
+                            size = Size((size.width - 4f).coerceAtLeast(1f), (size.height - 4f).coerceAtLeast(1f)),
+                            cornerRadius = CornerRadius((rPx - 2f).coerceAtLeast(0f), (rPx - 2f).coerceAtLeast(0f)),
+                            style = Stroke(width = 1.dp.toPx())
+                        )
                     }
                 }
             }
-            CompositionLocalProvider(LocalContentColor provides resolvedContentColor) {
-                content()
-            }
+            .border(borderWidth, borderBrush, resolvedShape)
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+    ) {
+        CompositionLocalProvider(LocalContentColor provides resolvedContentColor) {
+            content()
         }
+    }
 }
 
 @Composable

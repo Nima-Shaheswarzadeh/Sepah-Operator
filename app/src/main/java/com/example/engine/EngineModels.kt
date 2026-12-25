@@ -15,8 +15,9 @@ import com.example.data.local.UiDensity
 import kotlinx.serialization.Serializable
 
 /**
- * 38 distinct, independent UI Style Presets — each carries its own color system, material recipe,
- * glass optics, border/shadow grammar, typography mood, shader backdrop, motion preset, and icon feel.
+ * Exactly 13 curated, independent UI Style Presets requested by the user:
+ * Liquid Glass, Crystal (کریستالی), Frosted Ice Glass, Fluent Windows 11, Textured Acrylic,
+ * Material You, Bento, Titanium, NullUi (نولل), Glass HQ, LiquidGL, Vitro, and Android Liquid Glass.
  */
 @Serializable
 enum class UiStylePreset(
@@ -27,44 +28,71 @@ enum class UiStylePreset(
     val descriptionFa: String,
     val descriptionEn: String
 ) {
-    LIQUID_GLASS("شیشه مایع", "Liquid Glass", "شیشه‌ای", "Glass", "شکست نور اپتیکی، بازتاب لنزی و لبه‌های منشوری", "Optical refraction, lens highlights & prismatic rim"),
-    CRYSTAL_GLASS("شیشه کریستالی", "Crystal Glass", "شیشه‌ای", "Glass", "شفافیت فوق‌العاده، لبه‌های تیز درخشان و کنتراست بالا", "Ultra-clear faceted sheen & sharp specular edge"),
-    FROSTED_GLASS("شیشه مات یخ‌زده", "Frosted Glass", "شیشه‌ای", "Glass", "مات‌شدگی غلیظ با پخش نرم نور محیطی", "Dense frosted diffusion with soft ambient light"),
-    GLASSMORPHISM("گلس‌مورفیسم", "Glassmorphism", "شیشه‌ای", "Glass", "لایه‌های شفاف رنگی روی طیف‌های گرادیانی زنده", "Translucent tinted layers over vivid mesh hues"),
-    NEUMORPHISM("نئومورفیسم", "Neumorphism", "نرم", "Soft", "برجستگی و فرورفتگی نرم با سایه‌های دوطرفه هم‌رنگ", "Dual soft raised shadows on monochromatic surfaces"),
-    SOFT_UI("رابط نرم (Soft UI)", "Soft UI", "نرم", "Soft", "گوشه‌های خیلی گرد، رنگ‌های پاستلی و سایه لطیف", "Pillow-rounded corners with gentle pastel elevation"),
-    FLUENT_DESIGN("فلوئنت ویندوز ۱۱", "Fluent Design", "مدرن", "Modern", "تلفیق میکا و اکریلیک با خطوط نوری ظریف", "Windows 11 Mica/Acrylic depth & fine stroke reveal"),
-    ACRYLIC("اکریلیک بافت‌دار", "Acrylic", "مدرن", "Modern", "شیشه مات با بافت دانه‌ای ریز و عمق لایه‌ای", "Tinted frost with micro-grain noise & depth"),
-    MICA("میکا محیطی", "Mica", "مدرن", "Modern", "ته‌رنگ آرام هم‌سو با پس‌زمینه برای خوانایی طولانی", "Ambient tinted opaque surface built for long sessions"),
-    MATERIAL_3("متریال ۳", "Material 3", "مدرن", "Modern", "سیستم استاندارد گوگل با تنالیته سطحی تمیز", "Canonical M3 tonal elevation & rounded ergonomics"),
-    MATERIAL_YOU("متریال یو پویا", "Material You", "مدرن", "Modern", "هماهنگ با رنگ‌بندی پویای دستگاه و کنتراست مطمئن", "Dynamic wallpaper-driven tones with crisp contrast"),
-    MINIMAL("مینیمال خالص", "Minimal", "مدرن", "Modern", "بدون شلوغی، خطوط تک‌پیکسلی و فضای خالی متوازن", "Pure restraint, hairline borders & generous whitespace"),
-    MODERN("مدرن معاصر", "Modern", "مدرن", "Modern", "ترکیب کنتراست دقیق، تایپوگرافی قوی و رنگ تاکیدی شفاف", "Balanced crisp geometry with confident accent hierarchy"),
-    MONOCHROME("تک‌رنگ (Monochrome)", "Monochrome", "مدرن", "Modern", "طیف سیاه، سفید و خاکستری خالص با تاکید روی ساختار", "Pure grayscale architecture with razor-sharp contrast"),
-    AMOLED("آمولد مشکی مطلق", "AMOLED", "تیره", "Dark", "پس‌زمینه مشکی واقعی #000000 برای کاهش مصرف باتری", "True #000000 pitch black with luminous high-contrast borders"),
-    CYBERPUNK("سایبرپانک", "Cyberpunk", "علمی‌تخیلی", "Sci-Fi", "زرد و سرخابی نئونی روی تاریکی شب، گوشه‌های زاویه‌دار", "Neon magenta & yellow on obsidian with angled cuts"),
-    SCI_FI("علمی‌تخیلی (Sci-Fi)", "Sci-Fi", "علمی‌تخیلی", "Sci-Fi", "پنل‌های فرماندهی آبی یخی با خطوط شبکه فنی", "Ice-cyan command console with technical grid accents"),
-    FUTURISTIC("آینده‌نگر", "Futuristic", "علمی‌تخیلی", "Sci-Fi", "هاله‌های آبی-بنفش و حرکت نرم در فضایی یکپارچه", "Aerodynamic translucent slabs with indigo-cyan aura"),
-    NEON("نئون درخشان", "Neon", "علمی‌تخیلی", "Sci-Fi", "کادرهای نورانی اشباع روی سطح زغالی تیره", "Saturated glowing contours over deep charcoal ink"),
-    GAMING("گیمینگ", "Gaming", "علمی‌تخیلی", "Sci-Fi", "کنتراست پرانرژی قرمز-آبی با انیمیشن سریع و قاطع", "High-energy esports contrast with crisp snappy motion"),
-    HUD("پنل نمایشگر HUD", "HUD", "علمی‌تخیلی", "Sci-Fi", "کادرهای نشانه‌گذاری گوشه‌ای و فونت فنی دقیق", "Tactical corner brackets & telemetry-inspired framing"),
-    HOLOGRAPHIC("هولوگرافیک", "Holographic", "هنری", "Artistic", "لبه‌های رنگین‌کمانی متغیر و درخشش منشوری", "Iridescent prism borders with shifting pearlescent tint"),
-    RETRO("رترو وینتیج", "Retro", "هنری", "Artistic", "طیف کرم و نارنجی کلاسیک با حس چاپی دلنشین", "Warm sunset cream & amber tones with classic print rhythm"),
-    PIXEL_ART("پیکسلی (Pixel Art)", "Pixel Art", "هنری", "Artistic", "گوشه‌های صفر، کادر ضخیم و حس بازی‌های ۸-بیتی", "Sharp 0dp corners, chunky outlines & arcade energy"),
-    BRUTALISM("بروتالیسم", "Brutalism", "هنری", "Artistic", "خطوط سیاه ضخیم، زوایای تیز و کنتراست بی‌پرده", "Unapologetic thick ink frames & raw flat blocks"),
-    NEO_BRUTALISM("نئو-بروتالیسم", "Neo-Brutalism", "هنری", "Artistic", "رنگ‌های پررنگ با سایه سفت و زاویه ۴۵ درجه", "Vibrant pop fills with crisp hard-offset drop shadows"),
-    BENTO_UI("بنتو (Bento UI)", "Bento UI", "مدرن", "Modern", "ماژول‌های منظم جعبه‌ای با تناسب هندسی دقیق", "Modular bento compartments with crisp inner spacing"),
-    CLAYMORPHISM("کلی‌مورفیسم (خمیری)", "Claymorphism", "نرم", "Soft", "حجم نرم سه‌بعدی با هایلایت داخلی و رنگ شیرین", "Inflated tactile clay cushions with soft inner rim"),
-    CARBON_FIBER("فیبر کربن", "Carbon Fiber", "صنعتی", "Industrial", "بافت مورب کربنی تیره با درخشش تیتانیومی", "Diagonal woven carbon weave with gunmetal accents"),
-    METALLIC("فلزی و تیتانیوم", "Metallic", "صنعتی", "Industrial", "سطوح برس‌خورده آلومینیومی با بازتاب جهت‌دار", "Brushed titanium sheen with crisp machined bevels"),
-    LUXURY("لوکس و طلایی", "Luxury", "هنری", "Artistic", "ترکیب مشکی ابریشمی و طلایی شامپاینی با وقار بالا", "Obsidian velvet with warm champagne gold trim"),
-    MESH_GRADIENT("طیف مش پویا", "Mesh Gradient", "طبیعت", "Nature", "پخش رنگ چندنقطه‌ای زنده در پس‌زمینه کارت‌ها", "Multi-point fluid color mesh flowing beneath surfaces"),
-    AURORA("شفق قطبی", "Aurora", "طبیعت", "Nature", "سبز زمردی و بنفش شفاف بر آسمان تیره شب", "Emerald & violet polar ribbons drifting gently"),
-    OCEAN("اقیانوسی", "Ocean", "طبیعت", "Nature", "آبی فیروزه‌ای و عمق آرام دریایی با امواج لطیف", "Deep marine cerulean with calm translucent surf"),
-    NATURE("طبیعت و جنگل", "Nature", "طبیعت", "Nature", "سبز مریم‌گلی و خاکی طبیعی برای آرامش چشم", "Botanical sage & warm earth tones with calm motion"),
-    CINEMATIC("سینمایی", "Cinematic", "تیره", "Dark", "تیره‌روشنی دراماتیک، نسبت طلایی و حال‌وهوای فیلم", "Anamorphic warm-teal grading & dramatic dark contrast"),
-    INDUSTRIAL("صنعتی (Industrial)", "Industrial", "صنعتی", "Industrial", "خاکستری بتنی، نارنجی ایمنی و فونت دقیق فنی", "Concrete slate, safety amber & engineered precision"),
-    TERMINAL_STYLE("ترمینال هکری", "Terminal Style", "تیره", "Dark", "فسفر سبز مونوکروم روی مشکی مطلق با فونت کدنویسی", "Phosphor emerald monospace grid on pure obsidian")
+    LIQUID_GLASS(
+        "شیشه مایع", "Liquid Glass", "شیشه‌ای", "Glass",
+        "بازتاب نور لنزی، انحنای شفاف و لبه منشوری نرم",
+        "Optical curved lens highlights & prismatic rim"
+    ),
+    CRYSTAL(
+        "کریستالی", "Crystal", "شیشه‌ای", "Glass",
+        "شفافیت درخشان، لبه‌های تیز آینه‌ای و کنتراست بالا",
+        "Ultra-clear crystalline sheen & crisp specular edge"
+    ),
+    FROSTED_GLASS(
+        "شیشه بخار مات یخ‌زده", "Frosted Ice Glass", "شیشه‌ای", "Glass",
+        "بخار مات یخ‌زده با پخش نرم نور و خوانایی عالی",
+        "Dense frosted ice diffusion with calm legibility"
+    ),
+    FLUENT_DESIGN(
+        "فلوئنت ویندوز ۱۱", "Fluent Windows 11", "مدرن", "Modern",
+        "ترکیب میکا و عمق لایه‌ای ویندوز ۱۱ با خطوط ظریف",
+        "Windows 11 Mica layered depth & subtle border light"
+    ),
+    ACRYLIC(
+        "اکریلیک بافت‌دار", "Textured Acrylic", "مدرن", "Modern",
+        "سطح اکریلیک مات با بافت دانه‌ای ریز و درخشش لبه",
+        "Tinted frost surface with fine micro-grain noise"
+    ),
+    MATERIAL_YOU(
+        "متریال یو", "Material You", "مدرن", "Modern",
+        "طراحی استاندارد و هماهنگ اندروید با رنگ‌پذیری پویا",
+        "Native Android Material You tonal elevation"
+    ),
+    BENTO_UI(
+        "بنتو", "Bento", "مدرن", "Modern",
+        "ماژول‌های هندسی منظم با مرزبندی شفاف و متوازن",
+        "Modular geometric bento compartments & rhythm"
+    ),
+    TITANIUM(
+        "تیتانیوم", "Titanium", "صنعتی", "Industrial",
+        "فلز برس‌خورده تیتانیوم با بازتاب جهت‌دار و وقار بالا",
+        "Brushed titanium finish with machined metallic bevels"
+    ),
+    NULL_UI(
+        "نولل (NullUi)", "NullUi", "مینیمال", "Minimal",
+        "مینیمال خالص با کنتراست تیغه‌ای، سطح تمیز و خطوط تک‌پیکسلی",
+        "Zero-noise hairline minimalism inspired by NullUi"
+    ),
+    GLASS_HQ(
+        "Glass HQ", "Glass HQ", "شیشه‌ای", "Glass",
+        "رندر شیشه‌ای و انیمیشن فنری با طیف منشوری گوشه‌ها",
+        "Glass render & spring physics with rainbow prism glints"
+    ),
+    LIQUID_GL(
+        "LiquidGL", "LiquidGL", "شیشه‌ای", "Glass",
+        "شکست نور، شیشه مایع و لنز تعاملی روی موج آبی زنده",
+        "Refractive optical lens over luminous liquid waves"
+    ),
+    VITRO(
+        "Vitro", "Vitro", "شیشه‌ای", "Glass",
+        "شیشه مایع با Shader و درخشش آبی-بنفش روی سطوح تاریک",
+        "Shader-driven glassmorphism slabs with electric glow"
+    ),
+    ANDROID_LIQUID_GLASS(
+        "Android Liquid Glass", "Android Liquid Glass", "شیشه‌ای", "Glass",
+        "افکت شیشه واقعی برای اندروید با پراکندگی و شکست نور",
+        "Real Android liquid glass pills with dispersion & refraction"
+    )
 }
 
 @Serializable
@@ -74,21 +102,15 @@ enum class SurfaceMaterialKind {
     CRYSTAL,
     FROSTED,
     GLASSMORPHISM,
-    NEUMORPHISM,
-    SOFT_UI,
     ACRYLIC,
     MICA,
-    MICA_ALT,
-    CLAY,
-    BRUTALIST,
-    NEO_BRUTALIST,
-    CARBON_FIBER,
-    METALLIC,
-    HOLOGRAPHIC,
-    HUD_FRAME,
-    TERMINAL,
-    AMOLED_OUTLINE,
-    PIXEL_FRAME
+    BENTO,
+    TITANIUM,
+    NULL_MINIMAL,
+    GLASS_HQ_PRISM,
+    LIQUID_GL_LENS,
+    VITRO_SHADER,
+    ANDROID_LIQUID_OPTICS
 }
 
 @Serializable
@@ -521,10 +543,10 @@ data class SavedThemePreset(
  */
 fun GlassStyle.toPreset(): UiStylePreset = when (this) {
     GlassStyle.GOOGLE_SYSTEM -> UiStylePreset.MATERIAL_YOU
-    GlassStyle.IOS_CUPERTINO -> UiStylePreset.SOFT_UI
+    GlassStyle.IOS_CUPERTINO -> UiStylePreset.ANDROID_LIQUID_GLASS
     GlassStyle.BLUR -> UiStylePreset.FROSTED_GLASS
     GlassStyle.ACRYLIC -> UiStylePreset.ACRYLIC
-    GlassStyle.MICA -> UiStylePreset.MICA
+    GlassStyle.MICA -> UiStylePreset.FLUENT_DESIGN
     GlassStyle.MICA_ALT -> UiStylePreset.FLUENT_DESIGN
     GlassStyle.LIQUID_GLASS -> UiStylePreset.LIQUID_GLASS
     GlassStyle.STEAMED_GLASS -> UiStylePreset.FROSTED_GLASS

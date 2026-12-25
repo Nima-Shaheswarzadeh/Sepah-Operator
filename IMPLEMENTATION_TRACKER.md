@@ -10,11 +10,11 @@ Status legend:
 
 | Subsystem | Status | Implementation File(s) | Notes |
 | --- | --- | --- | --- |
-| Schema-Versioned Profile Models | Tested | `app/src/main/java/com/example/engine/EngineModels.kt` | `UltimateProfile` v1, 38 presets, 20 materials, 26 shaders, 33 motion presets |
-| Theme Engine (38 Independent Presets) | Tested | `app/src/main/java/com/example/engine/ThemePresets.kt`, `app/src/main/java/com/example/ui/theme/Color.kt` | Light/Dark, AMOLED, Dynamic Material You, WCAG-safe text colors |
+| Schema-Versioned Profile Models | Tested | `app/src/main/java/com/example/engine/EngineModels.kt` | `UltimateProfile` v1, exact 13 requested presets, 14 materials, 26 shaders, 33 motion presets |
+| Theme Engine (13 Curated Presets) | Tested | `app/src/main/java/com/example/engine/ThemePresets.kt`, `app/src/main/java/com/example/ui/theme/Color.kt` | Light/Dark, Dynamic Material You, exact 13 presets incl. کریستالی, NullUi, Glass HQ, LiquidGL, Vitro, Android Liquid Glass |
 | Color Engine | Tested | `app/src/main/java/com/example/engine/ColorEngine.kt`, `app/src/main/java/com/example/ui/components/ComponentGalleryComponents.kt` | HEX/RGB/HSL/HSV picker, WCAG 2.1 ratio, Bitmap palette extraction, day/night scheduler |
-| AGSL Liquid Glass Engine | Implemented | `app/src/main/java/com/example/engine/AgslShaders.kt`, `app/src/main/java/com/example/ui/components/GlassSurface.kt` | API 33+ `RuntimeShader` optics overlay + API 24–32 Canvas fallback |
-| Material Engine (20 Kinds) | Implemented | `app/src/main/java/com/example/ui/components/GlassSurface.kt` | Liquid Glass, Crystal, Frosted, Glassmorphism, Neumorphism, Soft UI, Acrylic noise, Mica/Alt, Clay, Brutalist, Neo-Brutalist offset, Carbon Fiber, Metallic, Holographic, HUD brackets, Terminal, AMOLED, Pixel |
+| Liquid Glass Optics Engine (Crash-Free) | Implemented | `app/src/main/java/com/example/engine/AgslShaders.kt`, `app/src/main/java/com/example/ui/components/GlassSurface.kt` | Safe `float3` RGB AGSL backdrop shaders + `drawWithCache` GPU layered optics for every card (zero per-card `RuntimeShader` crash) |
+| Material Engine (14 Kinds) | Implemented | `app/src/main/java/com/example/ui/components/GlassSurface.kt` | Standard, Liquid Glass, Crystal (کریستالی), Frosted, Glassmorphism, Acrylic noise, Mica, Bento, Titanium, Null Minimal, Glass HQ Prism, LiquidGL Lens, Vitro Shader, Android Liquid Optics |
 | Shader & Backdrop Engine (26 Presets) | Implemented | `app/src/main/java/com/example/engine/ShaderBackdropEngine.kt` | Real AGSL shaders (Aurora, Plasma, Water Ripple, Nebula, Fire, Synthwave) + Canvas fallbacks + local image picker (`PickVisualMedia`) |
 | Motion & Physics Engine (33 Presets) | Implemented | `app/src/main/java/com/example/engine/MotionEngine.kt`, `app/src/main/java/com/example/ui/components/BayganMotion.kt` | Spring/tween physics, curves, live stage preview, shimmer, border beam, 3D tilt, magnetic press |
 | Typography Engine | Implemented | `app/src/main/java/com/example/ui/theme/Type.kt` | 9 bundled fonts + `.ttf`/`.otf` import, scale, weight offset, letter spacing, line height, shadow/glow |
@@ -27,7 +27,7 @@ Status legend:
 | Performance & Real Telemetry | Tested | `app/src/main/java/com/example/engine/PerformanceMonitor.kt` | 7 profiles, real `Choreographer` FPS/FrameTime/Heap/Jank (never fake values), lifecycle pause |
 | Preset Manager & Undo/Redo | Tested | `app/src/main/java/com/example/engine/PersonalizationStore.kt` | Unlimited saved presets JSON, favorites, search, Undo/Redo stack, Export/Import/Share JSON |
 | Smart Design Assistant (Local) | Tested | `app/src/main/java/com/example/engine/ColorEngine.kt` | Local WCAG/perf/motion audit + aesthetic theme randomizer |
-| Design Studio UI | Implemented | `app/src/main/java/com/example/ui/screens/DesignStudioScreen.kt`, `DesignStudioPanels.kt`, `DesignStudioLabs.kt` | 10 focused tabs, live preview header, photo/font/JSON pickers |
+| Unified Appearance UI | Implemented | `app/src/main/java/com/example/ui/screens/AppearanceSettingsSection.kt`, `MoreScreen.kt` | Single section inside Settings («ظاهر رابط کاربری») — live preview, 13-style list, explicit Apply button, optical sliders (no extra menu) |
 
 ## Referenced Open-Source Inspiration Matrix
 

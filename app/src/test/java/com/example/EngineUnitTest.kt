@@ -25,8 +25,9 @@ class EngineUnitTest {
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 
     @Test
-    fun all38StylePresetsHaveValidSpecsAndApplyCleanly() {
-        assertEquals(38, UiStylePreset.entries.size)
+    fun all13StylePresetsHaveValidSpecsAndApplyCleanly() {
+        assertEquals(13, UiStylePreset.entries.size)
+        assertEquals("کریستالی", UiStylePreset.CRYSTAL.titleFa)
         val base = UltimateProfile()
         for (preset in UiStylePreset.entries) {
             val spec = ThemePresets.specFor(preset)
@@ -41,7 +42,7 @@ class EngineUnitTest {
 
     @Test
     fun requiredCountsForMaterialsShadersAndMotion() {
-        assertEquals(20, SurfaceMaterialKind.entries.size)
+        assertEquals(14, SurfaceMaterialKind.entries.size)
         assertEquals(26, ShaderBackdropPreset.entries.size)
         assertEquals(33, MotionPreset.entries.size)
     }
@@ -72,7 +73,7 @@ class EngineUnitTest {
 
     @Test
     fun ultimateProfileJsonRoundtripPreservesState() {
-        val profile = ThemePresets.applyPreset(UltimateProfile(), UiStylePreset.CYBERPUNK).copy(
+        val profile = ThemePresets.applyPreset(UltimateProfile(), UiStylePreset.VITRO).copy(
             schemaVersion = 1,
             colors = UltimateProfile().colors.copy(useCustomColors = true, primaryHex = 0xFFFF0080L, amoledPureBlack = true)
         )

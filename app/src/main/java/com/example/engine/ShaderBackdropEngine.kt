@@ -251,18 +251,40 @@ fun ShaderBackdropHost(
                     ShaderBackdropPreset.RETRO_SYNTHWAVE -> Color(0xFF7B2CBF)
                     else -> c3
                 }
+                val shaderBrush = remember(runtimeShader) { ShaderBrush(runtimeShader) }
                 Canvas(modifier = Modifier.fillMaxSize().then(blurMod)) {
-                    runtimeShader.setFloatUniform("uResolution", size.width, size.height)
-                    runtimeShader.setFloatUniform("uTime", timePhase * 1.4f)
-                    runtimeShader.setFloatUniform("uIntensity", shaderCfg.intensity.coerceIn(0.15f, 1.0f))
-                    runtimeShader.setFloatUniform("uGlow", shaderCfg.glow.coerceIn(0f, 1.0f))
-                    runCatching { runtimeShader.setFloatUniform("uTilt", tilt.x, tilt.y) }
-                    runCatching { runtimeShader.setFloatUniform("uTouch", touchNorm.x, touchNorm.y) }
-                    runtimeShader.setColorUniform("uColorBg", cBg.toArgb())
-                    runtimeShader.setColorUniform("uColor1", pal1.toArgb())
-                    runtimeShader.setColorUniform("uColor2", pal2.toArgb())
-                    runCatching { runtimeShader.setColorUniform("uColor3", pal3.toArgb()) }
-                    drawRect(brush = ShaderBrush(runtimeShader))
+                    if (size.width < 2f || size.height < 2f) return@Canvas
+                    val drawn = runCatching {
+                        runtimeShader.setFloatUniform("uResolution", size.width, size.height)
+                        runtimeShader.setFloatUniform("uTime", timePhase * 1.4f)
+                        runtimeShader.setFloatUniform("uIntensity", shaderCfg.intensity.coerceIn(0.15f, 1.0f))
+                        runtimeShader.setFloatUniform("uGlow", shaderCfg.glow.coerceIn(0f, 1.0f))
+                        if (shaderCfg.backdropPreset != ShaderBackdropPreset.WATER_RIPPLE &&
+                            shaderCfg.backdropPreset != ShaderBackdropPreset.LIQUID_WAVES
+                        ) {
+                            runtimeShader.setFloatUniform("uTilt", tilt.x, tilt.y)
+                        }
+                        if (shaderCfg.backdropPreset != ShaderBackdropPreset.PLASMA &&
+                            shaderCfg.backdropPreset != ShaderBackdropPreset.HOLOGRAPHIC_SURFACE &&
+                            shaderCfg.backdropPreset != ShaderBackdropPreset.RETRO_SYNTHWAVE
+                        ) {
+                            runtimeShader.setFloatUniform("uTouch", touchNorm.x, touchNorm.y)
+                        }
+                        runtimeShader.setFloatUniform("uBg", cBg.red, cBg.green, cBg.blue)
+                        runtimeShader.setFloatUniform("uC1", pal1.red, pal1.green, pal1.blue)
+                        runtimeShader.setFloatUniform("uC2", pal2.red, pal2.green, pal2.blue)
+                        if (shaderCfg.backdropPreset != ShaderBackdropPreset.WATER_RIPPLE &&
+                            shaderCfg.backdropPreset != ShaderBackdropPreset.LIQUID_WAVES
+                        ) {
+                            runtimeShader.setFloatUniform("uC3", pal3.red, pal3.green, pal3.blue)
+                        }
+                        drawRect(brush = shaderBrush)
+                    }.isSuccess
+                    if (!drawn) {
+                        drawRect(
+                            Brush.linearGradient(listOf(cBg, pal1.copy(alpha = 0.28f), pal2.copy(alpha = 0.22f)))
+                        )
+                    }
                 }
                 return@Box
             }

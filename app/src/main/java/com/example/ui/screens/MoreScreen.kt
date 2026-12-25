@@ -110,12 +110,15 @@ import com.example.data.local.LibraryCardStyle
 import com.example.data.local.LockMode
 import com.example.data.local.ThemeMode
 import com.example.data.local.UiDensity
+import com.example.engine.ThemePresets
+import com.example.engine.UltimateProfile
 import com.example.security.SecurityHelper
 import com.example.ui.components.BayganSectionIcon
 import com.example.ui.components.BayganSurface
 import com.example.ui.components.MiniPlateBadge
 import com.example.ui.components.bayganContentTransform
 import com.example.ui.theme.LocalAppStrings
+import com.example.ui.theme.LocalUltimateProfile
 import com.example.ui.theme.fontFamilyFor
 import com.example.util.toEnglishDigits
 import com.example.util.toPersianDigits
@@ -141,20 +144,22 @@ fun MoreScreen(
     onOpenStats: () -> Unit,
     onOpenMap: () -> Unit,
     onOpenSyncHub: () -> Unit,
-    onOpenDesignStudio: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val strings = LocalAppStrings.current
-    val density = settings.uiDensity.scale
+    val activeProfile = LocalUltimateProfile.current
+    val density = activeProfile.layout.density.scale
 
     var currentPage by rememberSaveable { mutableStateOf(MoreSubPage.MENU) }
+    var draftPreset by rememberSaveable(activeProfile.activeStylePreset) {
+        mutableStateOf(activeProfile.activeStylePreset)
+    }
     var operatorDraft by remember(settings.operatorName) { mutableStateOf(settings.operatorName) }
     var showPinDialog by remember { mutableStateOf(false) }
     var pendingLockMode by remember { mutableStateOf(LockMode.PIN) }
     var newPinInput by remember { mutableStateOf("") }
-    var showBgDropdown by remember { mutableStateOf(false) }
 
     BackHandler(enabled = currentPage != MoreSubPage.MENU) {
         currentPage = MoreSubPage.MENU
@@ -270,16 +275,6 @@ fun MoreScreen(
                         BayganSurface {
                             Column {
                                 MoreMenuRow(
-                                    title = if (strings.isEnglish) "Design Studio (38 Styles • Shaders • Glass)" else "استودیوی طراحی و شخصی‌سازی پیشرفته",
-                                    subtitle = if (strings.isEnglish) "Themes, Liquid Glass, AGSL shaders, 33 animations, fonts & JSON presets" else "۳۸ استایل مستقل، شیشه مایع، ۲۶ شیدر، ۳۳ انیمیشن و پروفایل JSON",
-                                    icon = Icons.Default.Palette,
-                                    badgeColor = Color(0xFF7C3AED),
-                                    density = density,
-                                    onClick = onOpenDesignStudio,
-                                    testTag = "more_design_studio_row"
-                                )
-                                SubtleRowDivider()
-                                MoreMenuRow(
                                     title = if (strings.isEnglish) "Operator Identity" else "نام و هویت اپراتور",
                                     subtitle = settings.operatorName,
                                     icon = Icons.Default.Badge,
@@ -292,14 +287,17 @@ fun MoreScreen(
                                 MoreMenuRow(
                                     title = strings.appearanceSection,
                                     subtitle = if (strings.isEnglish) {
-                                        "${settings.glassStyle.titleEn} • ${settings.uiDensity.titleEn}"
+                                        "${activeProfile.activeStylePreset.titleEn} • ${activeProfile.layout.density.titleEn}"
                                     } else {
-                                        "${settings.glassStyle.titleFa} • ${settings.uiDensity.titleFa}"
+                                        "${activeProfile.activeStylePreset.titleFa} • ${activeProfile.layout.density.titleFa}"
                                     },
                                     icon = Icons.Default.Palette,
                                     badgeColor = Color(0xFFFF2D55),
                                     density = density,
-                                    onClick = { currentPage = MoreSubPage.APPEARANCE },
+                                    onClick = {
+                                        draftPreset = activeProfile.activeStylePreset
+                                        currentPage = MoreSubPage.APPEARANCE
+                                    },
                                     testTag = "more_appearance_row"
                                 )
                                 SubtleRowDivider()
@@ -448,322 +446,23 @@ fun MoreScreen(
                         }
 
                         MoreSubPage.APPEARANCE -> {
-                            // Theme, Accent, and UI Spacing Density — Single-Row Horizontal Strips
-                            item {
-                                BayganSurface {
-                                    Column(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding((14 * density).dp),
-                                        verticalArrangement = Arrangement.spacedBy((8 * density).dp)
-                                    ) {
-                                        Text(
-                                            if (strings.isEnglish) "Color & Brightness" else "حالت رنگ و روشنایی",
-                                            style = MaterialTheme.typography.titleMedium,
-                                            fontWeight = FontWeight.Bold
-                                        )
-                                        LazyRow(
-                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                        ) {
-                                            items(ThemeMode.entries) { mode ->
-                                                FilterChip(
-                                                    selected = settings.themeMode == mode,
-                                                    onClick = { scope.launch { viewModel.settingsRepository.updateThemeMode(mode) } },
-                                                    label = { Text(if (strings.isEnglish) mode.titleEn else mode.titleFa, maxLines = 1) },
-                                                    modifier = Modifier.testTag("theme_mode_${mode.name}")
-                                                )
-                                            }
-                                        }
-
-                                        HorizontalDivider(
-                                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
-                                        )
-
-                                        Row(verticalAlignment = Alignment.CenterVertically) {
-                                            Icon(
-                                                Icons.Default.FormatLineSpacing,
-                                                contentDescription = null,
-                                                tint = MaterialTheme.colorScheme.primary,
-                                                modifier = Modifier.size(18.dp)
-                                            )
-                                            Spacer(modifier = Modifier.width(6.dp))
-                                            Text(
-                                                if (strings.isEnglish) "Layout Spacing & Density" else "تراکم و فاصله‌بندی بخش‌ها",
-                                                style = MaterialTheme.typography.labelLarge,
-                                                fontWeight = FontWeight.Bold
-                                            )
-                                        }
-                                        LazyRow(
-                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                        ) {
-                                            items(UiDensity.entries) { itemDensity ->
-                                                FilterChip(
-                                                    selected = settings.uiDensity == itemDensity,
-                                                    onClick = { scope.launch { viewModel.settingsRepository.updateUiDensity(itemDensity) } },
-                                                    label = { Text(if (strings.isEnglish) itemDensity.titleEn else itemDensity.titleFa, maxLines = 1) },
-                                                    modifier = Modifier.testTag("ui_density_${itemDensity.name}")
-                                                )
-                                            }
-                                        }
-
-                                        Row(
-                                            modifier = Modifier.fillMaxWidth(),
-                                            horizontalArrangement = Arrangement.SpaceBetween,
-                                            verticalAlignment = Alignment.CenterVertically
-                                        ) {
-                                            Text(
-                                                if (strings.isEnglish) "System Dynamic Color (Material You)" else "رنگ پویای سیستم اندروید",
-                                                style = MaterialTheme.typography.bodyMedium,
-                                                modifier = Modifier.weight(1f)
-                                            )
-                                            Switch(
-                                                checked = settings.useDynamicColor,
-                                                onCheckedChange = { scope.launch { viewModel.settingsRepository.updateDynamicColor(it) } }
-                                            )
-                                        }
-
-                                        if (!settings.useDynamicColor || settings.glassStyle == GlassStyle.IOS_CUPERTINO) {
-                                            Text(
-                                                if (strings.isEnglish) "Accent Color:" else "رنگ اصلی دلخواه:",
-                                                style = MaterialTheme.typography.labelLarge
-                                            )
-                                            LazyRow(
-                                                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                                contentPadding = PaddingValues(vertical = 2.dp)
-                                            ) {
-                                                items(AccentPreset.entries) { preset ->
-                                                    val selected = settings.accentPreset == preset
-                                                    Box(
-                                                        modifier = Modifier
-                                                            .size(40.dp)
-                                                            .clip(CircleShape)
-                                                            .background(Color(preset.primaryHex))
-                                                            .border(
-                                                                width = if (selected) 3.dp else 1.dp,
-                                                                color = if (selected) MaterialTheme.colorScheme.onSurface else Color.White.copy(alpha = 0.45f),
-                                                                shape = CircleShape
-                                                            )
-                                                            .clickable {
-                                                                scope.launch { viewModel.settingsRepository.updateAccentPreset(preset) }
-                                                            },
-                                                        contentAlignment = Alignment.Center
-                                                    ) {
-                                                        if (selected) {
-                                                            Icon(
-                                                                Icons.Default.Check,
-                                                                contentDescription = preset.titleFa,
-                                                                tint = Color.White,
-                                                                modifier = Modifier.size(18.dp)
-                                                            )
-                                                        }
-                                                    }
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-
-                            // Surface & Glass & iOS styles + Icon style + Background Dropdown
-                            item {
-                                BayganSurface(elevated = true) {
-                                    Column(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding((14 * density).dp),
-                                        verticalArrangement = Arrangement.spacedBy((9 * density).dp)
-                                    ) {
-                                        Row(verticalAlignment = Alignment.CenterVertically) {
-                                            Icon(Icons.Default.Style, contentDescription = null, tint = MaterialTheme.colorScheme.secondary)
-                                            Spacer(modifier = Modifier.width(8.dp))
-                                            Text(
-                                                if (strings.isEnglish) "Glass Effects & Surface Style" else "سبک طراحی، iOS و افکت‌های شیشه‌ای",
-                                                style = MaterialTheme.typography.titleMedium,
-                                                fontWeight = FontWeight.Bold
-                                            )
-                                        }
-
-                                        // Single-row horizontal scrollable cards for GlassStyle
-                                        LazyRow(
-                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                        ) {
-                                            items(GlassStyle.entries) { style ->
-                                                val selected = settings.glassStyle == style
-                                                Column(
-                                                    modifier = Modifier
-                                                        .width(142.dp)
-                                                        .clip(RoundedCornerShape(14.dp))
-                                                        .background(
-                                                            if (selected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.72f)
-                                                            else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.48f)
-                                                        )
-                                                        .border(
-                                                            width = if (selected) 1.5.dp else 0.7.dp,
-                                                            color = if (selected) MaterialTheme.colorScheme.primary
-                                                            else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
-                                                            shape = RoundedCornerShape(14.dp)
-                                                        )
-                                                        .clickable {
-                                                            scope.launch { viewModel.settingsRepository.updateGlassStyle(style) }
-                                                        }
-                                                        .padding(horizontal = 10.dp, vertical = 9.dp)
-                                                        .testTag("glass_style_${style.name}"),
-                                                    verticalArrangement = Arrangement.spacedBy(4.dp)
-                                                ) {
-                                                    Row(
-                                                        modifier = Modifier.fillMaxWidth(),
-                                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                                        verticalAlignment = Alignment.CenterVertically
-                                                    ) {
-                                                        Box(
-                                                            modifier = Modifier
-                                                                .size(18.dp)
-                                                                .clip(CircleShape)
-                                                                .background(
-                                                                    glassSwatchBrush(style, MaterialTheme.colorScheme.primary)
-                                                                )
-                                                                .border(0.8.dp, Color.White.copy(alpha = 0.65f), CircleShape)
-                                                        )
-                                                        if (selected) {
-                                                            Icon(
-                                                                Icons.Default.Check,
-                                                                contentDescription = null,
-                                                                tint = MaterialTheme.colorScheme.primary,
-                                                                modifier = Modifier.size(16.dp)
-                                                            )
-                                                        }
-                                                    }
-                                                    Text(
-                                                        text = if (strings.isEnglish) style.titleEn else style.titleFa,
-                                                        style = MaterialTheme.typography.labelLarge,
-                                                        fontWeight = FontWeight.Bold,
-                                                        maxLines = 1,
-                                                        overflow = TextOverflow.Ellipsis
-                                                    )
-                                                    Text(
-                                                        text = if (strings.isEnglish) style.subtitleEn else style.subtitleFa,
-                                                        style = MaterialTheme.typography.labelSmall,
-                                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                        maxLines = 2,
-                                                        overflow = TextOverflow.Ellipsis
-                                                    )
-                                                }
-                                            }
-                                        }
-
-                                        Text(
-                                            if (strings.isEnglish) "Icon Style (iOS / Win11)" else "سبک آیکون کنار بخش‌ها",
-                                            style = MaterialTheme.typography.labelLarge,
-                                            fontWeight = FontWeight.Bold
-                                        )
-                                        LazyRow(
-                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                        ) {
-                                            items(IconVisualStyle.entries) { ic ->
-                                                FilterChip(
-                                                    selected = settings.iconStyle == ic,
-                                                    onClick = { scope.launch { viewModel.settingsRepository.updateIconStyle(ic) } },
-                                                    label = { Text(if (strings.isEnglish) ic.titleEn else ic.titleFa, maxLines = 1) },
-                                                    modifier = Modifier.testTag("icon_style_${ic.name}")
-                                                )
-                                            }
-                                        }
-
-                                        // Background compact Dropdown selector (zero vertical bloat!)
-                                        Text(
-                                            if (strings.isEnglish) "Background (Static & Animated)" else "پس‌زمینه برنامه (ثابت و متحرک)",
-                                            style = MaterialTheme.typography.labelLarge,
-                                            fontWeight = FontWeight.Bold
-                                        )
-                                        Box {
-                                            OutlinedButton(
-                                                onClick = { showBgDropdown = true },
-                                                modifier = Modifier
-                                                    .fillMaxWidth()
-                                                    .heightIn(min = 48.dp)
-                                                    .testTag("bg_style_dropdown")
-                                            ) {
-                                                Icon(Icons.Default.Wallpaper, contentDescription = null, modifier = Modifier.size(18.dp))
-                                                Spacer(modifier = Modifier.width(8.dp))
-                                                Text(
-                                                    text = if (strings.isEnglish) settings.backgroundStyle.titleEn else settings.backgroundStyle.titleFa,
-                                                    modifier = Modifier.weight(1f),
-                                                    maxLines = 1,
-                                                    overflow = TextOverflow.Ellipsis
-                                                )
-                                                Icon(Icons.Default.ArrowDropDown, contentDescription = null)
-                                            }
-                                            DropdownMenu(
-                                                expanded = showBgDropdown,
-                                                onDismissRequest = { showBgDropdown = false }
-                                            ) {
-                                                BackgroundStyle.entries.forEach { bg ->
-                                                    DropdownMenuItem(
-                                                        text = {
-                                                            Text(
-                                                                text = if (strings.isEnglish) bg.titleEn else bg.titleFa,
-                                                                fontWeight = if (settings.backgroundStyle == bg) FontWeight.Bold else FontWeight.Normal
-                                                            )
-                                                        },
-                                                        trailingIcon = if (settings.backgroundStyle == bg) {
-                                                            { Icon(Icons.Default.Check, contentDescription = null, tint = MaterialTheme.colorScheme.primary) }
-                                                        } else null,
-                                                        onClick = {
-                                                            showBgDropdown = false
-                                                            scope.launch { viewModel.settingsRepository.updateBackgroundStyle(bg) }
-                                                        },
-                                                        modifier = Modifier.testTag("bg_style_${bg.name}")
-                                                    )
-                                                }
-                                            }
-                                        }
-
-                                        Text(
-                                            if (strings.isEnglish) "Glass Opacity: ${(settings.glassOpacity * 100).toInt()}%"
-                                            else "شفافیت سطوح شیشه‌ای: ${toPersianDigits((settings.glassOpacity * 100).toInt().toString())}٪",
-                                            style = MaterialTheme.typography.bodySmall
-                                        )
-                                        Slider(
-                                            value = settings.glassOpacity,
-                                            onValueChange = { scope.launch { viewModel.settingsRepository.updateGlassOpacity(it) } },
-                                            valueRange = 0.45f..0.96f
-                                        )
-
-                                        Text(
-                                            if (strings.isEnglish) "Blur Intensity: ${settings.blurIntensity.toInt()}"
-                                            else "شدت بلور پس‌زمینه: ${toPersianDigits(settings.blurIntensity.toInt().toString())}",
-                                            style = MaterialTheme.typography.bodySmall
-                                        )
-                                        Slider(
-                                            value = settings.blurIntensity,
-                                            onValueChange = { scope.launch { viewModel.settingsRepository.updateBlurIntensity(it) } },
-                                            valueRange = 0f..32f
-                                        )
-
-                                        Text(
-                                            if (strings.isEnglish) "Corner Radius: ${settings.cornerRadiusDp.toInt()}dp"
-                                            else "گردی گوشه کارت‌ها: ${toPersianDigits(settings.cornerRadiusDp.toInt().toString())}dp",
-                                            style = MaterialTheme.typography.bodySmall
-                                        )
-                                        Slider(
-                                            value = settings.cornerRadiusDp,
-                                            onValueChange = { scope.launch { viewModel.settingsRepository.updateCornerRadius(it) } },
-                                            valueRange = 8f..32f
-                                        )
-
-                                        OutlinedButton(
-                                            onClick = { scope.launch { viewModel.settingsRepository.resetAppearanceDefaults() } },
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .heightIn(min = 48.dp)
-                                        ) {
-                                            Icon(Icons.Default.RestartAlt, contentDescription = null, modifier = Modifier.size(18.dp))
-                                            Spacer(modifier = Modifier.width(6.dp))
-                                            Text(if (strings.isEnglish) "Reset to Google System Defaults" else "بازگشت به ظاهر پیش‌فرض سیستمی گوگل")
-                                        }
-                                    }
-                                }
-                            }
+                            appearanceSettingsSection(
+                                activeProfile = activeProfile,
+                                draftPreset = draftPreset,
+                                onSelectDraftPreset = { draftPreset = it },
+                                onApplyDraftPreset = { chosen ->
+                                    val next = ThemePresets.applyPreset(activeProfile, chosen, preserveThemeMode = false)
+                                    viewModel.applyUltimateProfile(next)
+                                },
+                                onUpdateProfile = { updated -> viewModel.applyUltimateProfile(updated) },
+                                onResetDefaults = {
+                                    val reset = UltimateProfile()
+                                    draftPreset = reset.activeStylePreset
+                                    viewModel.applyUltimateProfile(reset)
+                                },
+                                isEnglish = strings.isEnglish,
+                                density = density
+                            )
                         }
 
                         MoreSubPage.FONTS_AND_LANG -> {

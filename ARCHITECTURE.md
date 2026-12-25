@@ -5,9 +5,9 @@ Baygan («بایگان») uses a clean MVVM + central state engine architecture 
 - **Existing Business Layer (Preserved)**: Room DB (`RecordEntity`, `RecordDao`, `RecordRepository`), `SettingsDataStore`, `ExcelExporter` (XLSX/CSV/PDF), `SpecCardRenderer`, `LocationHelper`, `NearbySyncManager`, `LocalWifiNsdSyncManager`, `SyncBundleExporter`, and `SecurityHelper` (Biometric/PIN).
 - **Ultimate Personalization Engine (`com.example.engine.*`)**:
   - `EngineModels.kt`: Schema-versioned `UltimateProfile` (v1) + all 12 subsystem configs and enums.
-  - `ThemePresets.kt`: 38 independent style preset specs (`StylePresetSpec`) + `applyPreset()`.
+  - `ThemePresets.kt`: 13 curated style preset specs (`StylePresetSpec`) + `applyPreset()`.
   - `PersonalizationStore.kt`: DataStore JSON storage (`ultimate_profile_json`), unlimited saved presets (`filesDir/baygan_presets.json`), 25-step Undo/Redo history, JSON export/import/share (`FileProvider`), custom `.ttf`/`.otf` font copying, and local background image copying.
-  - `AgslShaders.kt`: Real Android 13+ (API 33+) AGSL `RuntimeShader` sources.
+  - `AgslShaders.kt`: Crash-safe Android 13+ (API 33+) AGSL backdrop `RuntimeShader` sources using `float3` RGB uniforms.
   - `ShaderBackdropEngine.kt`: 26 animated/procedural shader backdrops with API 24–32 Canvas fallbacks and downsampled local image decoding.
   - `MotionEngine.kt`: 33 motion presets, configurable spring/tween physics, and effect modifiers (`bayganMagneticTouch`, `bayganTilt3D`, `bayganShimmerOverlay`, `bayganAnimatedBeam`).
   - `ColorEngine.kt`: HEX/RGB/HSL/HSV converters, WCAG 2.1 contrast auditing, ColorBlindAssist shifts, bitmap dominant palette extraction, day/night scheduler, and local Smart Design Assistant.
@@ -31,7 +31,8 @@ Baygan («بایگان») uses a clean MVVM + central state engine architecture 
 2. Add its rendering recipe in `BayganSurface` inside `GlassSurface.kt`.
 
 ## Changelog
-- **v2.0 — Ultimate UI & Personalization Engine**: Added modular 16-engine personalization suite, Design Studio (10 tabs), 38 independent style presets, 20 material recipes, 26 shaders, 33 motion presets, real AGSL Liquid Glass optics, real hardware telemetry, Undo/Redo, unlimited JSON presets, local image palette extraction, custom font import, adaptive NavBar variants, and reorderable Home blocks.
+- **v2.1 — Unified 13-Style Appearance & Crash-Free Liquid Glass**: Removed the extra Design Studio screen and merged all personalization into **«ظاهر رابط کاربری»** inside Settings with a live preview, list of the exact 13 requested styles (including **کریستالی**, **نولل (NullUi)**, **Glass HQ**, **LiquidGL**, **Vitro**, **Android Liquid Glass**), and explicit **اعمال** button. Fixed the Liquid Glass AGSL crash by moving per-card optics to safe GPU `drawWithCache` layering and hardening backdrop uniforms and sensor rotation guards. Harmonized `TopAppBar`, `StyledBottomBar`, and `NavigationRail` with every material recipe.
+- **v2.0 — Ultimate UI & Personalization Engine**: Added modular personalization engines, 26 shaders, 33 motion presets, Undo/Redo, unlimited JSON presets, local image palette extraction, custom font import, adaptive NavBar variants, and reorderable Home blocks.
 
 ## Open-Source & Security Notes
 - No broad storage permissions requested — custom backgrounds and palette photos use the zero-permission Android Photo Picker (`ActivityResultContracts.PickVisualMedia`).

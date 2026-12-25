@@ -206,12 +206,15 @@ class PersonalizationStore(private val context: Context) {
         repo.updateLibraryCardStyle(profile.layout.libraryCardStyle)
         repo.updateAnimationStyle(profile.animation.primaryPreset.toLegacyAnimationStyle())
         val mappedGlass = when (profile.material.kind) {
-            SurfaceMaterialKind.LIQUID_GLASS, SurfaceMaterialKind.CRYSTAL -> GlassStyle.LIQUID_GLASS
+            SurfaceMaterialKind.LIQUID_GLASS,
+            SurfaceMaterialKind.CRYSTAL,
+            SurfaceMaterialKind.GLASS_HQ_PRISM,
+            SurfaceMaterialKind.LIQUID_GL_LENS,
+            SurfaceMaterialKind.VITRO_SHADER,
+            SurfaceMaterialKind.ANDROID_LIQUID_OPTICS -> GlassStyle.LIQUID_GLASS
             SurfaceMaterialKind.FROSTED, SurfaceMaterialKind.GLASSMORPHISM -> GlassStyle.STEAMED_GLASS
             SurfaceMaterialKind.ACRYLIC -> GlassStyle.ACRYLIC
             SurfaceMaterialKind.MICA -> GlassStyle.MICA
-            SurfaceMaterialKind.MICA_ALT -> GlassStyle.MICA_ALT
-            SurfaceMaterialKind.SOFT_UI, SurfaceMaterialKind.NEUMORPHISM, SurfaceMaterialKind.CLAY -> GlassStyle.IOS_CUPERTINO
             else -> GlassStyle.GOOGLE_SYSTEM
         }
         repo.updateGlassStyle(mappedGlass)
